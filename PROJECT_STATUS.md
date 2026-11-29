@@ -7,7 +7,7 @@
 **001–007 risultano strutturalmente applicate** sul progetto remoto (verifica
 in sola lettura di tabelle e colonne chiave). La migrazione **008 è scritta ma
 NON applicata**. Nessuna migrazione, deploy o notifica reale è stata eseguita
-in questa sessione.
+in questa sessione. La migrazione **009 è scritta ma NON applicata**: finché non viene eseguita nel SQL Editor l'upload foto lato utente non può funzionare.
 
 > Il precedente stato che indicava 006 e 007 come «non applicate» era obsoleto:
 > entrambe risultano presenti nella verifica in sola lettura del 2026-11-19.

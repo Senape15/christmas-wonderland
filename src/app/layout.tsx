@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
+import { AppUpdateBanner } from "@/components/pwa/AppUpdateBanner";
 
 const inter = Inter({
   subsets: ["latin"],
@@ -44,6 +45,7 @@ export default function RootLayout({
   return (
     <html lang="it" className={inter.variable}>
       <body className="min-h-screen bg-gradient-to-b from-green-900 to-green-800 text-white antialiased">
+        <AppUpdateBanner />
         {children}
       </body>
     </html>

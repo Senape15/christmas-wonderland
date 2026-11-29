@@ -5,26 +5,39 @@ import Link from "next/link";
 import { AlbumView } from "@/components/memories/AlbumView";
 import { CollectionView } from "@/components/memories/CollectionView";
 import { TimelineView } from "@/components/memories/TimelineView";
+import { PhotoGallery } from "@/components/memories/PhotoGallery";
 import { NavIcon } from "@/components/layout/nav-icons";
 import { cn } from "@/lib/utils";
-import type { AlbumData, CollectionData, TimelineData } from "@/types/memories";
+import type {
+  AlbumData,
+  CollectionData,
+  TimelineData,
+  UserPhotosData,
+} from "@/types/memories";
 
-type Tab = "giornate" | "ricordi" | "sfere";
+type Tab = "giornate" | "ricordi" | "sfere" | "foto";
 
 export function MemoriesHub({
   timeline,
   album,
   collection,
+  photos,
 }: {
   timeline: TimelineData;
   album: AlbumData;
   collection: CollectionData;
+  photos: UserPhotosData;
 }) {
   const [tab, setTab] = useState<Tab>("giornate");
 
   const openedDays = timeline.days.filter((day) => day.isOpened).length;
 
-  const tabs: { key: Tab; label: string; icon: "timeline" | "album" | "sphere"; count: string }[] = [
+  const tabs: {
+    key: Tab;
+    label: string;
+    icon: "timeline" | "album" | "sphere" | "gallery";
+    count: string;
+  }[] = [
     {
       key: "giornate",
       label: "Giornate",
@@ -42,6 +55,12 @@ export function MemoriesHub({
       label: "Sfere",
       icon: "sphere",
       count: `${collection.counts.spheresFound}/${collection.counts.spheresTotal}`,
+    },
+    {
+      key: "foto",
+      label: "Foto",
+      icon: "gallery",
+      count: String(photos.photos.length),
     },
   ];
 
@@ -72,7 +91,7 @@ export function MemoriesHub({
         </div>
       </div>
 
-      <div className="mb-5 flex flex-wrap gap-2" role="tablist" aria-label="Ricordi">
+      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Ricordi">
         {tabs.map((item) => (
           <button
             key={item.key}
@@ -106,6 +125,7 @@ export function MemoriesHub({
       {tab === "sfere" && (
         <CollectionView data={collection} initialTab="sfere" />
       )}
+      {tab === "foto" && <PhotoGallery data={photos} />}
 
       <Link
         href="/dashboard/ricordo-24"

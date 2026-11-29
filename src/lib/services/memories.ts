@@ -11,6 +11,8 @@ import type {
   FinaleData,
   SphereOpenResult,
   TimelineData,
+  UserPhotoView,
+  UserPhotosData,
 } from "@/types/memories";
 import {
   evaluateConditions,
@@ -908,10 +910,54 @@ function buildTimelineData(snapshot: MemorySnapshot): TimelineData {
   };
 }
 
+/** Foto caricate dall'utente: URL firmati generati sul server. */
+async function buildUserPhotosData(
+  snapshot: MemorySnapshot
+): Promise<UserPhotosData> {
+  const unlockedDays = snapshot.days
+    .filter((day) => day.isUnlocked)
+    .map((day) => day.dayNumber);
+  const unlocked = new Set(unlockedDays);
+
+  const supabase = await createClient();
+  const { data, error } = await supabase
+    .from("user_photos")
+    .select("id, day_number, storage_path, created_at")
+    .eq("user_id", snapshot.user.id)
+    .order("created_at", { ascending: false })
+    .limit(60);
+  if (error || !data) return { photos: [], unlockedDays };
+
+  const admin = await createAdminClient();
+  const photos: UserPhotoView[] = [];
+  for (const row of data) {
+    const dayNumber = n(row.day_number);
+    const path = s(row.storage_path);
+    if (!unlocked.has(dayNumber) || !path) continue;
+
+    // URL firmato di 24 ore: i file restano privati e non diventano pubblici.
+    const { data: signed, error: signError } = await admin.storage
+      .from("user-photos")
+      .createSignedUrl(path, 24 * 60 * 60);
+    if (signError || !signed?.signedUrl) continue;
+
+    const createdAt = s(row.created_at);
+    photos.push({
+      id: s(row.id),
+      dayNumber,
+      url: signed.signedUrl,
+      createdAt,
+      createdAtLabel: formatRomeDateTime(createdAt),
+    });
+  }
+  return { photos, unlockedDays };
+}
+
 export interface MemoriesHubData {
   timeline: TimelineData;
   album: AlbumData;
   collection: CollectionData;
+  photos: UserPhotosData;
 }
 
 /**
@@ -926,6 +972,7 @@ export async function getMemoriesHubData(
     timeline: buildTimelineData(snapshot),
     album: buildAlbumData(snapshot),
     collection: buildCollectionData(snapshot),
+    photos: await buildUserPhotosData(snapshot),
   };
 }
 

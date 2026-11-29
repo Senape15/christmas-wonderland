@@ -23,6 +23,7 @@ async function MemoriesData() {
         timeline={data.timeline}
         album={data.album}
         collection={data.collection}
+        photos={data.photos}
       />
     </PageShell>
   );

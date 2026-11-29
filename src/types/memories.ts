@@ -237,6 +237,21 @@ export interface FinaleData {
   phase6Ready: boolean;
 }
 
+export interface UserPhotoView {
+  id: string;
+  dayNumber: number;
+  /** URL firmato di breve durata: mai un link pubblico permanente. */
+  url: string;
+  createdAt: string;
+  createdAtLabel: string;
+}
+
+export interface UserPhotosData {
+  photos: UserPhotoView[];
+  /** Giorni già sbloccati, unici giorni in cui è consentito caricare. */
+  unlockedDays: number[];
+}
+
 export interface SphereOpenResult {
   ok: boolean;
   error: string | null;
