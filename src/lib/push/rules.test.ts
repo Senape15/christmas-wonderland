@@ -145,6 +145,17 @@ describe("finestra di invio", () => {
     ).toBe(false);
   });
 
+  it("riprende gli invii dopo un silenzio diurno (13:00-14:00)", () => {
+    const prefsDay = prefs({
+      preferredTime: "08:00",
+      quietHoursStart: "13:00",
+      quietHoursEnd: "14:00",
+    });
+    // 13:30 e 14:30 a Roma.
+    expect(isWithinSendWindow(new Date("2026-12-10T12:30:00Z"), prefsDay)).toBe(false);
+    expect(isWithinSendWindow(new Date("2026-12-10T13:30:00Z"), prefsDay)).toBe(true);
+  });
+
   it("non invia mai se il servizio è disattivato", () => {
     const now = new Date("2026-12-10T12:00:00.000Z");
     expect(isWithinSendWindow(now, prefs({ enabled: false }))).toBe(false);

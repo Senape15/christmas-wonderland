@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createUserRecord } from "@/lib/supabase/auth";
 
 const registerSchema = z.object({
@@ -65,11 +66,14 @@ export async function register(
     await createUserRecord({
       userId: data.user.id,
       email: parsed.data.email,
+      name: parsed.data.name,
       role: "user",
     });
   } catch {
-    // If the profile creation fails, roll back the auth user where possible
-    await supabase.auth.admin.deleteUser(data.user.id).catch(() => undefined);
+    // `auth.admin` richiede la service role: con il client anonimo il rollback
+    // falliva e lasciava un utente orfano dopo un errore di registrazione.
+    const admin = await createAdminClient();
+    await admin.auth.admin.deleteUser(data.user.id).catch(() => undefined);
     return {
       error: "Impossibile creare il profilo. Riprova.",
       ok: false,

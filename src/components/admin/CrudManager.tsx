@@ -217,12 +217,14 @@ export function CrudManager({
             rows={field.type === "json" ? 4 : 3}
             className={`${common} font-mono`}
             placeholder={field.placeholder}
+            required={field.required}
           />
         ) : field.type === "select" ? (
           <select
             value={value === null || value === undefined ? "" : String(value)}
             onChange={(event) => setValue(field.name, event.target.value)}
             className={common}
+            required={field.required}
           >
             <option value="">— nessuna —</option>
             {(field.options ?? lookups[field.lookup ?? ""] ?? []).map((option) => (

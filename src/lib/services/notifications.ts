@@ -124,9 +124,15 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
       .limit(30),
   ]);
 
+  if (subscriptions.error) throw new Error(`Lettura dispositivi fallita: ${subscriptions.error.message}`);
+  if (users.error) throw new Error(`Lettura utenti fallita: ${users.error.message}`);
+  if (scheduled.error) throw new Error(`Lettura notifiche fallita: ${scheduled.error.message}`);
+  if (deliveries.error) throw new Error(`Lettura consegne fallita: ${deliveries.error.message}`);
+
   const emailById = new Map<string, string>();
   if ((deliveries.data ?? []).length > 0) {
     const mail = await supabase.from("users").select("id, email");
+    if (mail.error) throw new Error(`Lettura email fallita: ${mail.error.message}`);
     for (const row of mail.data ?? []) emailById.set(row.id, row.email);
   }
 

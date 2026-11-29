@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { reportServerError } from "@/lib/server-error";
+import { reportServerError, rethrowIfRedirect } from "@/lib/server-error";
 import { createClient } from "@/lib/supabase/server";
 import { detectPushCapabilities } from "@/lib/services/capabilities";
 import { isPreferredTimeSendable } from "@/lib/push/rules";
@@ -35,6 +35,10 @@ const preferencesSchema = z
     preferredTime: timeSchema,
     quietHoursStart: timeSchema,
     quietHoursEnd: timeSchema,
+    // Il client riceve le preferenze complete (incluso `timezone`) e le
+    // rimanda indietro: il fuso dell'app è fisso, quindi lo accettiamo ma non
+    // lo usiamo per scrivere.
+    timezone: z.string().optional(),
   })
   .strict();
 
@@ -122,6 +126,7 @@ export async function saveNotificationPreferences(
     revalidatePath("/dashboard/impostazioni");
     return { ok: true, error: null, message: "Preferenze salvate." };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/actions", error),
@@ -174,6 +179,7 @@ export async function registerPushSubscription(
     revalidatePath("/dashboard/impostazioni");
     return { ok: true, error: null, message: "Notifiche attive su questo dispositivo." };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/actions", error),
@@ -204,6 +210,7 @@ export async function removePushSubscription(
     revalidatePath("/dashboard/impostazioni");
     return { ok: true, error: null, message: "Dispositivo rimosso." };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/actions", error),
@@ -235,6 +242,7 @@ export async function removePushSubscriptionById(
     revalidatePath("/dashboard/impostazioni");
     return { ok: true, error: null, message: "Dispositivo rimosso." };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/actions", error),
@@ -260,6 +268,7 @@ export async function removeAllPushSubscriptions(): Promise<PushResult> {
     revalidatePath("/dashboard/impostazioni");
     return { ok: true, error: null, message: "Tutti i dispositivi sono stati rimossi." };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/actions", error),

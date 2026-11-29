@@ -812,10 +812,9 @@ async function syncDiaryEvents(
   // Prima della migrazione (o in simulazione) il diario è derivato in memoria.
   const stored = snapshot.diaryRows.map(toDiaryView);
 
-  const keys = new Set(drafts.map((draft) => draft.eventKey));
-  const merged = stored.length === 0
-    ? drafts.map(draftToView)
-    : [...stored.filter((event) => keys.has(event.eventKey))];
+  // I eventi già persistiti restano nel diario anche se nel frattempo un
+  // admin disattiva il contenuto o il ricordo che li ha generati.
+  const merged = [...stored];
   const storedKeys = new Set(merged.map((event) => event.eventKey));
   for (const draft of drafts) {
     if (!storedKeys.has(draft.eventKey)) merged.push(draftToView(draft));
@@ -937,8 +936,13 @@ export async function getFinaleData(user: CurrentUser): Promise<FinaleData> {
   const symbols = buildSymbolItems(collectionFacts(snapshot));
   const spheres = buildSphereItems(collectionFacts(snapshot));
   const album = buildAlbumEntries(albumFacts(snapshot));
-  const day24 = snapshot.days.find((day) => day.dayNumber === 24);
   const box = snapshot.finalBox;
+  const revealDay = box?.reveal_day ?? 24;
+  // La scatola finale e la verifica password usano `reveal_day`: il riepilogo
+  // deve aprirsi lo stesso giorno, non per forza il 24.
+  const dayUnlocked = Boolean(
+    snapshot.days.find((day) => day.dayNumber === revealDay)?.isUnlocked
+  );
   const boxCompleted = box
     ? box.password_enabled
       ? Boolean(snapshot.finalBoxCompletedAt)
@@ -946,8 +950,8 @@ export async function getFinaleData(user: CurrentUser): Promise<FinaleData> {
     : false;
 
   const gate = resolveFinaleGate({
-    revealDay: box?.reveal_day ?? 24,
-    dayUnlocked: Boolean(day24?.isUnlocked),
+    revealDay,
+    dayUnlocked,
     completed: boxCompleted,
   });
 
@@ -1017,19 +1021,22 @@ export async function getFinaleData(user: CurrentUser): Promise<FinaleData> {
     },
     physicalGift,
     journey,
-    importantMemories: snapshot.memoryEntries
-      .filter((entry) => entry.placement === "finale")
-      .slice(0, 12)
-      .map((entry) => ({
-        id: entry.id,
-        title: entry.title,
-        description: excerpt(entry.description || entry.content),
-        imageUrl: entry.image_url,
-        dayNumber: entry.day_number,
-        kind: entry.kind,
-      })),
-    objects: objects.items.filter((item) => !item.silhouette),
-    clues,
+    // Nessun contenuto narrativo prima che la scatola finale sia completata.
+    importantMemories: gate.completed
+      ? snapshot.memoryEntries
+          .filter((entry) => entry.placement === "finale")
+          .slice(0, 12)
+          .map((entry) => ({
+            id: entry.id,
+            title: entry.title,
+            description: excerpt(entry.description || entry.content),
+            imageUrl: entry.image_url,
+            dayNumber: entry.day_number,
+            kind: entry.kind,
+          }))
+      : [],
+    objects: gate.completed ? objects.items.filter((item) => !item.silhouette) : [],
+    clues: gate.completed ? clues : [],
     phase6Ready: snapshot.capabilities.ready,
   };
 }

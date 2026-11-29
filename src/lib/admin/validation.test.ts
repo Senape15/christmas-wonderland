@@ -52,7 +52,7 @@ describe("validazione admin", () => {
       kind: "special",
       audience: "all",
       url: "/dashboard",
-      is_active: false,
+      is_active: true,
     });
 
     // Il form converte i campi vuoti in null prima di inviarli al server.
@@ -62,6 +62,18 @@ describe("validazione admin", () => {
     stored.title = "Promemoria";
     stored.body = "Testo";
     expect(validateAdminValues(resource, stored).success).toBe(true);
+  });
+
+  it("rifiuta un testo obbligatorio vuoto anche lato server", () => {
+    const resource = getResource("physical_gifts", { phase6: true })!;
+    const base = { day_number: 2, location_id: "85083443-bca6-46d7-b6de-507c9ba70ef2" };
+
+    expect(
+      validateAdminValues(resource, { ...base, name: "" }).success
+    ).toBe(false);
+    expect(
+      validateAdminValues(resource, { ...base, name: "Regalo" }).success
+    ).toBe(true);
   });
 
   it("rifiuta una data obbligatoria vuota prima dell'INSERT", () => {

@@ -11,6 +11,21 @@ import { NextResponse, type NextRequest } from "next/server";
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({ request });
 
+  // Un refresh di sessione può avvenire proprio mentre reindirizziamo: i
+  // cookie aggiornati vanno riproposti anche sulla risposta di redirect.
+  type PendingCookie = {
+    name: string;
+    value: string;
+    options?: Parameters<typeof response.cookies.set>[2];
+  };
+  const pendingCookies: PendingCookie[] = [];
+  const withRefreshedCookies = (target: NextResponse) => {
+    for (const cookie of pendingCookies) {
+      target.cookies.set(cookie.name, cookie.value, cookie.options);
+    }
+    return target;
+  };
+
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -20,13 +35,14 @@ export async function proxy(request: NextRequest) {
           return request.cookies.getAll();
         },
         setAll(cookiesToSet) {
-          cookiesToSet.forEach(({ name, value }) =>
-            request.cookies.set(name, value)
-          );
+          cookiesToSet.forEach(({ name, value, options }) => {
+            request.cookies.set(name, value);
+            pendingCookies.push({ name, value, options });
+          });
           response = NextResponse.next({ request });
-          cookiesToSet.forEach(({ name, value, options }) =>
-            response.cookies.set(name, value, options)
-          );
+          for (const cookie of pendingCookies) {
+            response.cookies.set(cookie.name, cookie.value, cookie.options);
+          }
         },
       },
     }
@@ -44,14 +60,14 @@ export async function proxy(request: NextRequest) {
   if (isAuthRoute && user) {
     const url = request.nextUrl.clone();
     url.pathname = "/dashboard";
-    return NextResponse.redirect(url);
+    return withRefreshedCookies(NextResponse.redirect(url));
   }
 
   if (isProtected && !user) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     url.searchParams.set("redirect", pathname);
-    return NextResponse.redirect(url);
+    return withRefreshedCookies(NextResponse.redirect(url));
   }
 
   return response;

@@ -1,4 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 /**
  * Server-side user management helpers.
@@ -15,10 +16,12 @@ import { createClient } from "@/lib/supabase/server";
 export async function createUserRecord({
   userId,
   email,
+  name,
   role = "user",
 }: {
   userId: string;
   email: string;
+  name?: string;
   role?: "admin" | "user";
 }) {
   const supabase = await createClient();
@@ -33,10 +36,16 @@ export async function createUserRecord({
 
   const { error: profileError } = await supabase.from("user_profiles").insert({
     user_id: userId,
-    name: email.split("@")[0],
+    name: name?.trim() || email.split("@")[0],
   });
 
-  if (profileError) throw profileError;
+  if (profileError) {
+    // Le due INSERT non sono in una transazione: rimuovi la riga `users`
+    // appena creata per non lasciare un profilo incompleto.
+    const admin = await createAdminClient();
+    await admin.from("users").delete().eq("id", userId);
+    throw profileError;
+  }
 
   return { userId, email, role };
 }

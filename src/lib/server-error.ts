@@ -21,6 +21,18 @@ function asRecord(error: unknown): Record<string, unknown> | null {
 }
 
 /**
+ * `redirect()` di Next lancia un errore con digest `NEXT_REDIRECT`: va
+ * ripropagato, altrimenti un catch generico lo trasforma in un messaggio di
+ * errore e l'utente non viene mai reindirizzato.
+ */
+export function rethrowIfRedirect(error: unknown): void {
+  const digest = (error as { digest?: unknown } | null)?.digest;
+  if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+    throw error;
+  }
+}
+
+/**
  * Registra l'errore originale sul server e restituisce il messaggio sicuro
  * da mostrare all'utente. Gestisce sia `Error` sia errori "plain object"
  * (per esempio errori Supabase/PostgREST through boundary di runtime).

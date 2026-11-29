@@ -53,7 +53,9 @@ function schemaForField(field: FieldDef): z.ZodTypeAny {
     case "textarea":
     case "text":
     default:
-      schema = z.string();
+      schema = field.required
+        ? z.string().min(1, { message: "Campo obbligatorio" })
+        : z.string();
       break;
   }
 

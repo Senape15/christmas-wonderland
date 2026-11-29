@@ -139,19 +139,33 @@ export async function getOpenedDayNumbers(userId: string): Promise<number[]> {
   return data.map((row) => row.day_number);
 }
 
+interface VisibilityRow {
+  is_active?: boolean | null;
+  scheduled_for?: string | null;
+}
+
+/** Messaggi disattivati o programmati più tardi non devono raggiungere il client. */
+function isMessageVisible(row: VisibilityRow, now: Date): boolean {
+  if (row.is_active === false) return false;
+  if (row.scheduled_for && new Date(row.scheduled_for) > now) return false;
+  return true;
+}
+
 export async function getElfMessages(): Promise<Record<number, ElfMessage>> {
   const supabase = await createClient();
+  const now = new Date();
 
   // RLS returns messages only for days whose unlock_date has passed.
   const { data, error } = await supabase
     .from("elf_messages")
-    .select("day_number, author, message")
+    .select("day_number, author, message, is_active, scheduled_for")
     .order("day_number", { ascending: true });
 
   if (error || !data) return {};
 
   const messages: Record<number, ElfMessage> = {};
   for (const row of data) {
+    if (!isMessageVisible(row, now)) continue;
     messages[row.day_number] = { author: row.author, message: row.message };
   }
   return messages;
@@ -161,16 +175,18 @@ export async function getSecretMessages(
   userId: string
 ): Promise<Record<number, string>> {
   const supabase = await createClient();
+  const now = new Date();
 
   const { data, error } = await supabase
     .from("secret_messages")
-    .select("day_number, content")
+    .select("day_number, content, is_active, scheduled_for")
     .eq("user_id", userId);
 
   if (error || !data) return {};
 
   const messages: Record<number, string> = {};
   for (const row of data) {
+    if (!isMessageVisible(row, now)) continue;
     messages[row.day_number] = row.content;
   }
   return messages;

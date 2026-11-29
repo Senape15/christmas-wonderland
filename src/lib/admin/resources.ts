@@ -45,7 +45,7 @@ export interface FieldDef {
    * esplicito viola il vincolo, mentre omettere la colonna applicherebbe
    * il default. Qui il valore è noto e valido.
    */
-  defaultValue?: string;
+  defaultValue?: string | number | boolean;
   /**
    * Valore salvato quando il campo è vuoto, senza precompilare il form.
    * Usato dai campi JSON, il cui default DB è un oggetto (`{}`) o un array
@@ -123,6 +123,9 @@ const active: FieldDef = {
   name: "is_active",
   label: "Attivo",
   type: "boolean",
+  // Le colonne is_active hanno default DB true: precompilare false creerebbe
+  // contenuti invisibili (regali, messaggi, notifiche) appena salvati.
+  defaultValue: true,
 };
 
 const RARITY_OPTIONS = [
@@ -194,7 +197,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "description", label: "Descrizione", type: "textarea" },
       { name: "position_x", label: "Posizione X (%)", type: "number", min: 0, max: 100, required: true },
       { name: "position_y", label: "Posizione Y (%)", type: "number", min: 0, max: 100, required: true },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       active,
     ],
     listFields: ["name", "slug", "position_x", "position_y", "is_active"],
@@ -214,7 +217,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "position_x", label: "X (%)", type: "number", min: 0, max: 100, required: true },
       { name: "position_y", label: "Y (%)", type: "number", min: 0, max: 100, required: true },
       day,
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       active,
     ],
     listFields: ["name", "kind", "day_number", "is_active"],
@@ -262,7 +265,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       ] },
       { name: "delivery_instructions", label: "Istruzioni di consegna", type: "textarea" },
       { name: "admin_notes", label: "Note private admin", type: "textarea" },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       phase6Category,
       phase6Rarity,
       phase6Description,
@@ -298,7 +301,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "success_message", label: "Messaggio dopo lo sblocco", type: "textarea" },
       { name: "activation_conditions", label: "Condizioni di attivazione (JSON)", type: "json", emptyValue: {} },
       { name: "admin_notes", label: "Note private admin", type: "textarea" },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       phase6Category,
       phase6Rarity,
       phase6Description,
@@ -357,7 +360,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       location,
       { name: "question", label: "Domanda", type: "textarea", required: true },
       { name: "hint", label: "Suggerimento", type: "textarea" },
-      { name: "points", label: "Punteggio", type: "number", min: 0 },
+      { name: "points", label: "Punteggio", type: "number", min: 0, defaultValue: 1 },
       { name: "is_required", label: "Risposta obbligatoria", type: "boolean" },
       { name: "unlock_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {} },
       active,
@@ -376,7 +379,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "answer_text", label: "Risposta", type: "text", required: true },
       { name: "is_correct", label: "Risposta corretta", type: "boolean" },
       { name: "hint", label: "Suggerimento specifico", type: "textarea" },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       active,
     ],
     listFields: ["quiz_id", "answer_text", "is_correct", "is_active"],
@@ -530,7 +533,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       day,
       location,
       { name: "is_unlocked", label: "Sbloccata", type: "boolean" },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       { name: "activation_conditions", label: "Condizioni (JSON)", type: "json", emptyValue: {} },
       { name: "unlocked_at", label: "Sbloccata il", type: "datetime", readonly: true, phase6: true },
       { name: "discovered_at", label: "Scoperta il", type: "datetime", readonly: true, phase6: true },
@@ -585,7 +588,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
         help: "UUID del contenuto delle caselle a cui questo ricordo si riferisce.",
       },
       { name: "activation_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {} },
-      { name: "sort_order", label: "Ordine", type: "number", min: 0 },
+      { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       active,
     ],
     listFields: ["title", "placement", "day_number", "is_active"],

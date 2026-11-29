@@ -21,10 +21,21 @@ export async function GET(request: NextRequest) {
     }
   }
 
-  await supabase.auth.signOut();
+  const { error } = await supabase.auth.signOut();
+  if (error) {
+    return NextResponse.json(
+      { ok: false, error: "Logout non riuscito. Riprova." },
+      { status: 500 }
+    );
+  }
 
   const response = NextResponse.redirect(new URL("/login", request.url));
-  response.cookies.delete("sb-access-token");
-  response.cookies.delete("sb-refresh-token");
+  // @supabase/ssr usa `sb-<project-ref>-auth-token` (e varianti `.0`, `.1`):
+  // i vecchi nomi `sb-access-token`/`sb-refresh-token` non esistono.
+  for (const cookie of request.cookies?.getAll?.() ?? []) {
+    if (/^sb-.*auth-token/.test(cookie.name)) {
+      response.cookies.delete(cookie.name);
+    }
+  }
   return response;
 }

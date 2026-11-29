@@ -25,6 +25,18 @@ function fail<T = undefined>(error: unknown): ActionResult<T> {
   return { ok: false, error: reportServerError("admin/actions", error) };
 }
 
+/** Violazioni vincoli frequenti nei form: messaggi azionabili in italiano. */
+function friendlyDbError(error: unknown): string | null {
+  const code = (error as { code?: unknown } | null)?.code;
+  if (code === "23505") {
+    return "Esiste già un elemento con questi valori univoci (per i regali: stesso giorno e stesso luogo).";
+  }
+  if (code === "23503") {
+    return "Riferimento non valido: controlla i campi selezionati (luogo, giorno, utente).";
+  }
+  return null;
+}
+
 function revalidate(resourceKey: string) {
   revalidatePath(`/admin/${resourceKey}`);
   revalidatePath("/admin");
@@ -45,6 +57,10 @@ export async function adminSave(
 ): Promise<ActionResult> {
   try {
     await requireAdmin();
+    // I ruoli si cambiano solo via setUserRole(), che blocca l'auto-retrocessione.
+    if (resourceKey === "users") {
+      return { ok: false, error: "Usa la gestione ruoli dedicata nella pagina Utenti." };
+    }
     const capabilities = await detectPhase6Capabilities();
     if (resourceKey === "memory_entries" && !capabilities.ready) {
       return {
@@ -113,7 +129,10 @@ export async function adminSave(
       ? await supabase.from(resourceKey).update(payload).eq("id", id)
       : await supabase.from(resourceKey).insert(payload);
 
-    if (error) return fail(error);
+    if (error) {
+      const base = fail(error);
+      return { ...base, error: friendlyDbError(error) ?? base.error };
+    }
 
     revalidate(resourceKey);
     return { ok: true, error: null };

@@ -123,6 +123,17 @@ describe("saveNotificationPreferences", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/dashboard/impostazioni");
   });
 
+  it("accetta le preferenze complete restituite dal server (con timezone)", async () => {
+    const result = await saveNotificationPreferences({
+      ...validPreferences,
+      timezone: "Europe/Rome",
+    });
+
+    expect(result.ok).toBe(true);
+    const upsert = operations.find((op) => op.table === "notification_preferences");
+    expect(upsert?.values).toMatchObject({ timezone: "Europe/Rome" });
+  });
+
   it("rifiuta un orario non valido senza scrivere", async () => {
     const result = await saveNotificationPreferences({
       ...validPreferences,

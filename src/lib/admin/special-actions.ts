@@ -18,13 +18,19 @@ function fail(error: unknown): ActionResult {
 function parseJsonArray(value: unknown, label: string): unknown[] {
   if (Array.isArray(value)) return value;
   if (typeof value === "string" && value.trim() !== "") {
+    let parsed: unknown;
     try {
-      const parsed: unknown = JSON.parse(value);
-      if (Array.isArray(parsed)) return parsed;
+      parsed = JSON.parse(value);
     } catch {
       throw new Error(`${label}: JSON non valido (deve essere una lista).`);
     }
+    if (!Array.isArray(parsed)) {
+      throw new Error(`${label}: il JSON deve essere una lista.`);
+    }
+    return parsed;
   }
+  // Solo il campo vuoto diventa una lista vuota: un JSON scritto male non
+  // deve cancellare silenziosamente i dati esistenti.
   return [];
 }
 
@@ -61,7 +67,7 @@ export async function saveFinalBox(values: unknown): Promise<ActionResult> {
 
     const input = parsed.data;
     const passwordHash =
-      input.password_enabled && input.password && input.password.length > 0
+      input.password && input.password.length > 0
         ? hashPassword(input.password)
         : null;
 
@@ -91,12 +97,22 @@ export async function saveFinalBox(values: unknown): Promise<ActionResult> {
     const supabase = await createAdminClient();
     const { data: existing, error: readError } = await supabase
       .from("final_gift_boxes")
-      .select("id")
+      .select("id, password_hash")
       .order("created_at", { ascending: true })
       .limit(1)
       .maybeSingle();
 
     if (readError) return fail(readError);
+    if (
+      input.password_enabled &&
+      !passwordHash &&
+      !existing?.password_hash
+    ) {
+      return {
+        ok: false,
+        error: "La scatola finale richiede una password: inseriscila prima di salvare.",
+      };
+    }
 
     const { error } = existing
       ? await supabase.from("final_gift_boxes").update(payload).eq("id", existing.id)
@@ -117,7 +133,8 @@ export async function saveFinalBox(values: unknown): Promise<ActionResult> {
 
 const passwordSchema = z.object({
   contentId: z.string().uuid(),
-  password: z.string().min(4, "La password deve avere almeno 4 caratteri."),
+  // Vuota = lascia invariata una password già configurata (vedi UI).
+  password: z.string(),
   hint: z.string(),
   successMessage: z.string(),
   maxAttempts: z.coerce.number().int().positive().nullable(),
@@ -134,18 +151,36 @@ export async function setPhysicalPassword(values: unknown): Promise<ActionResult
     }
 
     const input = parsed.data;
+    const password = input.password.trim();
+    if (password && password.length < 4) {
+      return { ok: false, error: "La password deve avere almeno 4 caratteri." };
+    }
+
     const supabase = await createAdminClient();
-    const { error } = await supabase.from("physical_passwords").upsert(
-      {
-        content_id: input.contentId,
-        password_hash: hashPassword(input.password),
-        hint: input.hint,
-        success_message: input.successMessage,
-        max_attempts: input.maxAttempts,
-        is_active: input.isActive,
-      },
-      { onConflict: "content_id" }
-    );
+    const existing = await supabase
+      .from("physical_passwords")
+      .select("content_id")
+      .eq("content_id", input.contentId)
+      .maybeSingle();
+    if (existing.error) return fail(existing.error);
+    if (!password && !existing.data) {
+      return { ok: false, error: "Inserisci una password di almeno 4 caratteri." };
+    }
+
+    const record: Record<string, unknown> = {
+      content_id: input.contentId,
+      hint: input.hint,
+      success_message: input.successMessage,
+      max_attempts: input.maxAttempts,
+      is_active: input.isActive,
+    };
+    // Non riscrivere l'hash quando il campo password è vuoto: l'upsert su
+    // `content_id` deve limitarsi ad aggiornare suggerimento e stato.
+    if (password) record.password_hash = hashPassword(password);
+
+    const { error } = await supabase
+      .from("physical_passwords")
+      .upsert(record, { onConflict: "content_id" });
 
     if (error) return fail(error);
 

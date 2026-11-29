@@ -165,7 +165,11 @@ export function isWithinSendWindow(
   const preferred = parseTimeOfDay(preferences.preferredTime) ?? 8 * 60;
   const sincePreferred = (local.minutesOfDay - preferred + 24 * 60) % (24 * 60);
   const quietStart = parseTimeOfDay(preferences.quietHoursStart);
-  if (quietStart !== null) {
+  const quietEnd = parseTimeOfDay(preferences.quietHoursEnd);
+  // Solo un intervallo che attraversa la mezzanotte chiude la finestra di
+  // invio: con silenzio 13:00-14:00 gli invii devono riprendere alle 14:00,
+  // non fermarsi per sempre alle 13:00.
+  if (quietStart !== null && quietEnd !== null && quietEnd < quietStart) {
     const quietSincePreferred = (quietStart - preferred + 24 * 60) % (24 * 60);
     if (quietSincePreferred > 0 && sincePreferred >= quietSincePreferred) {
       return false;

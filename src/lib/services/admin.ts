@@ -279,6 +279,8 @@ export async function getUsersWithProgress(): Promise<AdminUserRow[]> {
 
   if (users.error) throw errorMessage(users.error, "Lettura utenti fallita");
   if (openings.error) throw errorMessage(openings.error, "Lettura progressi fallita");
+  if (photos.error) throw errorMessage(photos.error, "Lettura foto fallita");
+  if (spheres.error) throw errorMessage(spheres.error, "Lettura sfere fallita");
 
   const countByUser = (rows: { user_id: string }[] | null) => {
     const map = new Map<string, number>();

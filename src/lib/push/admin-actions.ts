@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireAdmin } from "@/lib/auth";
-import { reportServerError } from "@/lib/server-error";
+import { reportServerError, rethrowIfRedirect } from "@/lib/server-error";
 import {
   dispatchNotificationNow,
   runNotificationCycle,
@@ -42,6 +42,7 @@ export async function adminSendNotificationNow(
       sent: result.sent,
     };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/admin-actions", error),
@@ -56,6 +57,7 @@ export async function adminSendTestNotification(): Promise<AdminSendResult> {
     revalidatePath("/admin/notifications");
     return { ok: result.ok, error: result.error, message: result.message };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/admin-actions", error),
@@ -84,6 +86,7 @@ export async function adminRunNotificationCycle(): Promise<AdminSendResult> {
       sent: summary.sent,
     };
   } catch (error) {
+    rethrowIfRedirect(error);
     return {
       ok: false,
       error: reportServerError("push/admin-actions", error),

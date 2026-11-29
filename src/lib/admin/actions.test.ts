@@ -11,6 +11,7 @@ vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 import { createAdminClient } from "@/lib/supabase/admin";
 import { detectPhase6Capabilities, detectPushCapabilities } from "@/lib/services/capabilities";
 import { adminSave } from "./actions";
+import { defaultFormValues, getResource } from "./resources";
 
 let inserted: Record<string, unknown> | null = null;
 let insertError: unknown = null;
@@ -97,6 +98,36 @@ describe("adminSave", () => {
     expect(inserted).toMatchObject({ scheduled_for: "2026-12-05T08:00:00.000Z" });
   });
 
+  it("crea un regalo con i default NOT NULL invece di null", async () => {
+    const resource = getResource("physical_gifts", { phase6: true })!;
+    const form = defaultFormValues(resource);
+    const payload = Object.fromEntries(
+      Object.entries(form).map(([key, value]) => [
+        key,
+        value === "" ? null : value,
+      ])
+    );
+    Object.assign(payload, {
+      name: "Regalo di prova",
+      day_number: "2",
+      location_id: "85083443-bca6-46d7-b6de-507c9ba70ef2",
+    });
+
+    const result = await adminSave("physical_gifts", null, payload);
+
+    expect(result).toEqual({ ok: true, error: null });
+    expect(inserted).toMatchObject({
+      name: "Regalo di prova",
+      day_number: 2,
+      preparation_status: "da_preparare",
+      sort_order: 0,
+      is_active: true,
+    });
+    for (const value of Object.values(inserted!)) {
+      expect(value).not.toBeNull();
+    }
+  });
+
   it("rifiuta un orario inesistente nel fuso Europe/Rome", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const result = await adminSave("scheduled_notifications", null, {
@@ -110,6 +141,23 @@ describe("adminSave", () => {
     expect(result.error).toContain("Data/ora non valida in Programmata il");
     expect(inserted).toBeNull();
     expect(log).not.toHaveBeenCalled();
+  });
+
+  it("spiega gli errori di duplicato nei form (stesso giorno e luogo)", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    insertError = { code: "23505", message: 'duplicate key value violates unique constraint "physical_gifts_location_day_unique"' };
+
+    const result = await adminSave("scheduled_notifications", null, {
+      title: "Promemoria",
+      body: "Testo",
+      kind: "special",
+      audience: "all",
+      url: "/dashboard",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Esiste già un elemento");
+    expect(log).toHaveBeenCalled();
   });
 
   it("restituisce il messaggio reale degli errori Supabase (oggetti semplici)", async () => {

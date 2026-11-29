@@ -323,8 +323,23 @@ async function loadCommon(supabase: Awaited<ReturnType<typeof createAdminClient>
     supabase.from("user_openings").select("user_id, day_number"),
   ]);
 
+  // Un errore anche su una sola query rende il ciclo incompleto: proseguire
+  // significherebbe non inviare nulla (preferenze vuote) o inviare a utenti
+  // che hanno disattivato le notifiche (default `enabled: true`).
   if (subscriptions.error) {
     throw new Error(`Lettura subscription fallita: ${subscriptions.error.message}`);
+  }
+  if (preferences.error) {
+    throw new Error(`Lettura preferenze fallita: ${preferences.error.message}`);
+  }
+  if (users.error) {
+    throw new Error(`Lettura utenti fallita: ${users.error.message}`);
+  }
+  if (days.error) {
+    throw new Error(`Lettura giorni fallita: ${days.error.message}`);
+  }
+  if (openings.error) {
+    throw new Error(`Lettura aperture fallita: ${openings.error.message}`);
   }
 
   const preferencesByUser = new Map<string, NotificationPreferences>();

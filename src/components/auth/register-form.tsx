@@ -1,14 +1,14 @@
 "use client";
 
 import * as React from "react";
-import { useFormState } from "react-dom";
+import { useActionState } from "react";
 import { useRouter } from "next/navigation";
 import { register, type RegisterState } from "@/lib/auth-actions";
 
 const initialState: RegisterState = { error: null, ok: false };
 
 export function RegisterForm() {
-  const [state, formAction] = useFormState(register, initialState);
+  const [state, formAction] = useActionState(register, initialState);
   const router = useRouter();
 
   React.useEffect(() => {
