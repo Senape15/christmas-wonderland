@@ -10,6 +10,7 @@ import {
   type ResourceDef,
 } from "@/lib/admin/resources";
 import { adminDelete, adminSave, uploadAdminImage } from "@/lib/admin/actions";
+import { toInputDateTime } from "@/lib/admin/datetime";
 import type { AdminRow, LookupOption } from "@/lib/services/admin";
 import { ConfirmDialog, EmptyState, Modal, Toast } from "./ui";
 
@@ -30,7 +31,8 @@ function toInputValue(field: FieldDef, value: unknown): unknown {
     return typeof value === "string" ? value : JSON.stringify(value, null, 2);
   }
   if (field.type === "datetime" && typeof value === "string") {
-    return value.slice(0, 16);
+    // Postgres restituisce UTC: il form deve mostrare l'orario civile Rome.
+    return toInputDateTime(value);
   }
   if (field.type === "date" && typeof value === "string") {
     return value.slice(0, 10);
@@ -71,6 +73,9 @@ function formatCell(
   if (field?.options) {
     const match = field.options.find((option) => option.value === String(value));
     if (match) return match.label;
+  }
+  if (field?.type === "datetime" && typeof value === "string") {
+    return toInputDateTime(value).replace("T", " ");
   }
   if (typeof value === "string" && value.length > 70) return `${value.slice(0, 70)}…`;
   return String(value);
@@ -247,6 +252,11 @@ export function CrudManager({
           />
         )}
 
+        {field.type === "datetime" && (
+          <span className="mt-1 block text-[11px] text-cream-200/45">
+            Orario Europe/Rome: convertito in UTC al salvataggio.
+          </span>
+        )}
         {field.help && <span className="mt-1 block text-[11px] text-cream-200/45">{field.help}</span>}
 
         {imageField?.name === field.name && (

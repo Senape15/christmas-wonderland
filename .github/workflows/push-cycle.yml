@@ -1,0 +1,41 @@
+name: Ciclo notifiche push
+
+# Il delivery non parte dal browser: questo workflow richiama l'unico
+# endpoint autorizzato a inviare (POST /api/push/cron) ogni 15 minuti.
+# Segreti richiesti nel repository:
+#   APP_URL                 URL pubblico dell'app (senza slash finale)
+#   PUSH_SCHEDULER_SECRET   uguale a PUSH_SCHEDULER_SECRET del server (>=16 caratteri)
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: push-cycle
+  cancel-in-progress: true
+
+jobs:
+  cycle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verifica configurazione
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.PUSH_SCHEDULER_SECRET }}
+        run: |
+          if [ -z "$APP_URL" ]; then echo "Segreto APP_URL mancante"; exit 1; fi
+          if [ -z "$CRON_SECRET" ]; then echo "Segreto PUSH_SCHEDULER_SECRET mancante"; exit 1; fi
+
+      - name: Esegui ciclo di invio
+        env:
+          APP_URL: ${{ secrets.APP_URL }}
+          CRON_SECRET: ${{ secrets.PUSH_SCHEDULER_SECRET }}
+        run: |
+          curl -fsS --retry 2 --max-time 60 \
+            -X POST "${APP_URL%/}/api/push/cron" \
+            -H "Authorization: Bearer $CRON_SECRET"

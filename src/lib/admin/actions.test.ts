@@ -83,6 +83,35 @@ describe("adminSave", () => {
     expect(inserted).toMatchObject({ day_number: 1, description: "" });
   });
 
+  it("converte l'orario Europe/Rome del form in istante UTC", async () => {
+    const result = await adminSave("scheduled_notifications", null, {
+      title: "Promemoria",
+      body: "Testo",
+      kind: "special",
+      audience: "all",
+      url: "/dashboard",
+      scheduled_for: "2026-12-05T09:00",
+    });
+
+    expect(result).toEqual({ ok: true, error: null });
+    expect(inserted).toMatchObject({ scheduled_for: "2026-12-05T08:00:00.000Z" });
+  });
+
+  it("rifiuta un orario inesistente nel fuso Europe/Rome", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const result = await adminSave("scheduled_notifications", null, {
+      title: "Promemoria",
+      body: "Testo",
+      kind: "special",
+      scheduled_for: "2026-03-29T02:30",
+    });
+
+    expect(result.ok).toBe(false);
+    expect(result.error).toContain("Data/ora non valida in Programmata il");
+    expect(inserted).toBeNull();
+    expect(log).not.toHaveBeenCalled();
+  });
+
   it("restituisce il messaggio reale degli errori Supabase (oggetti semplici)", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     insertError = {

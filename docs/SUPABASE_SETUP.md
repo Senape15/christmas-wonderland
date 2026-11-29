@@ -410,6 +410,13 @@ jobs:
             -H "Authorization: Bearer ${{ secrets.PUSH_SCHEDULER_SECRET }}"
 ```
 
+Il workflow qui sopra è già presente nel repository in
+`.github/workflows/push-cycle.yml`: per attivarlo aggiungi i due segreti
+`APP_URL` (URL pubblico dell'app, senza slash finale) e `PUSH_SCHEDULER_SECRET`
+(lo stesso valore configurato sul server, almeno 16 caratteri) in
+*Settings → Secrets and variables → Actions*. Senza quei segreti il job fallisce
+con un messaggio esplicito invece di inviare richieste vuote.
+
 Con Supabase `pg_cron` + `pg_net` si può richiamare lo stesso endpoint dal
 database, purché il segreto sia conservato in Vault e non scritto in chiaro
 nella migration. Lo scheduler deve girare almeno ogni 15 minuti per rispettare

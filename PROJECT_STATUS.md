@@ -246,8 +246,10 @@ RLS.
 - **`beforeinstallprompt`** è disponibile solo su alcuni browser (Chrome/Edge/
   Android): altrove l'app resta usabile ma non mostra il pulsante di
   installazione, come previsto.
-- **Scheduler**: finché non viene configurato un cron esterno, le notifiche
-  automatiche partono solo dal pulsante «Esegui ciclo» dell'admin.
+- **Scheduler**: template GitHub Actions pronto in
+  `.github/workflows/push-cycle.yml` (ogni 15 minuti); finché non vengono
+  configurati i segreti del repository `APP_URL` e `PUSH_SCHEDULER_SECRET`,
+  le notifiche automatiche partono solo dal pulsante «Esegui ciclo» dell'admin.
 
 ### Problemi noti
 

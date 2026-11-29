@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { emptyFieldValue, getResource } from "@/lib/admin/resources";
+import { toUtcIso } from "@/lib/admin/datetime";
 import { reportServerError } from "@/lib/server-error";
 import { pickAllowedValues, validateAdminValues } from "@/lib/admin/validation";
 import {
@@ -85,7 +86,18 @@ export async function adminSave(
         continue;
       }
 
-      if (field.type === "json" && typeof value === "string") {
+      if (field.type === "datetime" && typeof value === "string") {
+        // Il form invia un orario civile Europe/Rome: Postgres si aspetta un
+        // istante UTC. Le stringhe già con fuso vengono solo normalizzate.
+        const iso = toUtcIso(value);
+        if (!iso) {
+          return {
+            ok: false,
+            error: `Data/ora non valida in ${field.label}: usa AAAA-MM-GG HH:mm (Europe/Rome).`,
+          };
+        }
+        payload[field.name] = iso;
+      } else if (field.type === "json" && typeof value === "string") {
         try {
           payload[field.name] = JSON.parse(value);
         } catch {
