@@ -6,7 +6,7 @@ import { canAutoUpdate } from "@/lib/pwa/update";
 
 type UpdateStatus = "idle" | "available" | "updating";
 
-function isIdle(): boolean {
+function isIdle(busy: boolean): boolean {
   const active = document.activeElement;
   const isTyping =
     active instanceof HTMLInputElement ||
@@ -16,7 +16,11 @@ function isIdle(): boolean {
   const hasModal = Boolean(
     document.querySelector('[aria-modal="true"], [role="dialog"][aria-modal="true"]')
   );
-  return canAutoUpdate({ isTyping, hasModal });
+  // Una Server Action in corso (password, quiz, scatola finale, logout) non
+  // deve essere interrotta da un reload automatico.
+  const hasPendingAction =
+    busy || Boolean(document.querySelector('[aria-busy="true"]'));
+  return canAutoUpdate({ isTyping, hasModal }) && !hasPendingAction;
 }
 
 /**
@@ -30,6 +34,7 @@ export function AppUpdateBanner() {
   const registrationRef = useRef<ServiceWorkerRegistration | null>(null);
   const appliedRef = useRef(false);
   const hadControllerRef = useRef(false);
+  const busyRef = useRef(false);
 
   const applyUpdate = useCallback((registration: ServiceWorkerRegistration) => {
     if (appliedRef.current) return;
@@ -48,6 +53,16 @@ export function AppUpdateBanner() {
     window.setTimeout(() => window.location.reload(), 2000);
   }, []);
 
+  // I componenti che avviano Server Actions segnalano qui quando sono occupati.
+  useEffect(() => {
+    const onBusy = (event: Event) => {
+      const detail = (event as CustomEvent<{ busy?: unknown }>).detail;
+      busyRef.current = Boolean(detail?.busy);
+    };
+    document.addEventListener("wonderland:busy", onBusy);
+    return () => document.removeEventListener("wonderland:busy", onBusy);
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
 
@@ -57,7 +72,7 @@ export function AppUpdateBanner() {
         window.location.reload();
         return;
       }
-      if (isIdle()) {
+      if (isIdle(busyRef.current)) {
         appliedRef.current = true;
         setStatus("updating");
         window.location.reload();
@@ -74,7 +89,7 @@ export function AppUpdateBanner() {
       navigator.serviceWorker.addEventListener("controllerchange", onControllerChange);
 
       if (registration.waiting) {
-        if (isIdle()) applyUpdate(registration);
+        if (isIdle(busyRef.current)) applyUpdate(registration);
         else setStatus("available");
       }
 

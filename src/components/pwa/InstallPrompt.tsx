@@ -110,7 +110,7 @@ export function InstallPrompt() {
           type="button"
           onClick={dismiss}
           aria-label="Nascondi indicatore di installazione"
-          className="ml-1 rounded-full px-1 text-cream-300/60 hover:text-cream-50"
+          className="ml-1 min-h-11 min-w-11 rounded-full px-1 text-cream-300/60 hover:text-cream-50"
         >
           ×
         </button>
@@ -154,7 +154,7 @@ export function InstallPrompt() {
         <button
           type="button"
           onClick={dismiss}
-          className="rounded-full px-3 py-1.5 text-xs text-cream-300/70 hover:text-cream-50"
+          className="min-h-11 rounded-full px-3 py-1.5 text-xs text-cream-300/70 hover:text-cream-50"
         >
           Non ora
         </button>
@@ -162,7 +162,7 @@ export function InstallPrompt() {
           <button
             type="button"
             onClick={install}
-            className="rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-pine-950 transition-colors hover:bg-gold-light"
+            className="min-h-11 rounded-full bg-gold px-4 py-1.5 text-xs font-semibold text-pine-950 transition-colors hover:bg-gold-light"
           >
             Installa
           </button>
@@ -171,7 +171,7 @@ export function InstallPrompt() {
           <button
             type="button"
             onClick={dismiss}
-            className="rounded-full border border-cream-300/25 px-4 py-1.5 text-xs font-medium text-cream-100 hover:bg-cream-50/10"
+            className="min-h-11 rounded-full border border-cream-300/25 px-4 py-1.5 text-xs font-medium text-cream-100 hover:bg-cream-50/10"
           >
             Ho capito
           </button>

@@ -64,6 +64,26 @@ const KIND_TOGGLES: {
   },
 ];
 
+/** Evita che dettagli tecnici (Supabase, permessi, errori di rete) arrivino all'utente. */
+function friendlyPushError(raw: string | null | undefined): string {
+  if (!raw) return "Operazione non riuscita. Riprova.";
+  const message = raw.toLowerCase();
+  if (
+    message.includes("fallito:") ||
+    message.includes("migrazione") ||
+    message.includes("sql editor") ||
+    message.includes("sconosciuto") ||
+    message.includes("unknown") ||
+    message.includes("fetch") ||
+    message.includes("network") ||
+    message.includes("permission") ||
+    message.includes("subscription")
+  ) {
+    return "Operazione non riuscita. Riprova.";
+  }
+  return raw;
+}
+
 function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "—";
@@ -90,6 +110,7 @@ export function NotificationSettings({
   const [currentEndpoint, setCurrentEndpoint] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<{ tone: Tone; text: string } | null>(null);
+  const [confirmDisableAll, setConfirmDisableAll] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -113,12 +134,17 @@ export function NotificationSettings({
 
   const disabled = busy || !overview.migrationReady;
 
+  // Confronto esplicito dei campi: l'ordine delle chiavi non deve influire.
+  const hasUnsavedChanges = (
+    Object.keys(preferences) as (keyof NotificationPreferences)[]
+  ).some((key) => preferences[key] !== overview.preferences[key]);
+
   const report = (result: PushResult, fallback: string) => {
     if (result.ok) {
       setFeedback({ tone: "success", text: result.message ?? fallback });
       router.refresh();
     } else {
-      setFeedback({ tone: "error", text: result.error ?? "Operazione non riuscita." });
+      setFeedback({ tone: "error", text: friendlyPushError(result.error) });
     }
   };
 
@@ -146,7 +172,7 @@ export function NotificationSettings({
     try {
       const subscription = await subscribeToPush(vapidPublicKey);
       if (!subscription.ok) {
-        setFeedback({ tone: "error", text: subscription.error });
+        setFeedback({ tone: "error", text: friendlyPushError(subscription.error) });
         return;
       }
       const result = await registerPushSubscription(subscription.subscription);
@@ -188,6 +214,7 @@ export function NotificationSettings({
       await unsubscribeFromPush();
       setCurrentEndpoint(null);
       setPreferences((current) => ({ ...current, enabled: false }));
+      setConfirmDisableAll(false);
       report(result, "Tutte le notifiche sono state disattivate.");
     } finally {
       setBusy(false);
@@ -212,15 +239,14 @@ export function NotificationSettings({
           className="rounded-2xl border border-ice-300/35 bg-ice-900/40 px-4 py-3 text-sm text-ice-200"
         >
           <strong className="font-semibold">Funzionalità non ancora attiva.</strong>{" "}
-          Esegui la migrazione{" "}
-          <code className="rounded bg-pine-950/60 px-1">007_push_notifications.sql</code>{" "}
-          nel SQL Editor di Supabase per salvare preferenze e dispositivi.
+          Il salvataggio delle preferenze e dei dispositivi sarà disponibile
+          quando il servizio delle notifiche sarà configurato.
         </div>
       )}
 
       {!overview.pushConfigured && (
         <div
-          role="status"
+          role="alert"
           className="rounded-2xl border border-christmas-red/40 bg-christmas-red/10 px-4 py-3 text-sm text-cream-100"
         >
           <strong className="font-semibold">Invio non configurato.</strong> Le
@@ -270,7 +296,7 @@ export function NotificationSettings({
                 type="button"
                 onClick={deactivateThisDevice}
                 disabled={disabled}
-                className="rounded-full border border-cream-300/25 px-4 py-2 text-xs font-medium text-cream-100 hover:bg-cream-50/10 disabled:opacity-50"
+                className="min-h-11 rounded-full border border-cream-300/25 px-4 py-2 text-xs font-medium text-cream-100 hover:bg-cream-50/10 disabled:opacity-50"
               >
                 Disattiva qui
               </button>
@@ -279,7 +305,7 @@ export function NotificationSettings({
                 type="button"
                 onClick={activateThisDevice}
                 disabled={disabled || supported !== true || !vapidPublicKey}
-                className="rounded-full bg-gold px-4 py-2 text-xs font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
+                className="min-h-11 rounded-full bg-gold px-4 py-2 text-xs font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
               >
                 Attiva notifiche
               </button>
@@ -365,21 +391,45 @@ export function NotificationSettings({
             type="button"
             onClick={() => savePreferences()}
             disabled={disabled}
-            className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
+            className="min-h-11 rounded-full bg-gold px-5 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
           >
             {busy ? "Salvataggio…" : "Salva preferenze"}
           </button>
+          {hasUnsavedChanges && (
+            <p role="status" className="text-xs font-medium text-gold-light">
+              Le modifiche non sono ancora state salvate.
+            </p>
+          )}
+        </div>
+
+        <div className="mt-3 flex flex-wrap items-center gap-3">
           <button
             type="button"
             onClick={() => {
+              if (!confirmDisableAll) {
+                setConfirmDisableAll(true);
+                setFeedback({
+                  tone: "info",
+                  text: "Premi di nuovo per confermare la disattivazione di tutte le notifiche.",
+                });
+                return;
+              }
+              setConfirmDisableAll(false);
               setPreferences((current) => ({ ...current, enabled: false }));
               void deactivateEverything();
             }}
             disabled={disabled}
-            className="rounded-full border border-christmas-red/45 px-4 py-2 text-xs text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
+            className="min-h-11 rounded-full border border-christmas-red/45 px-4 py-2 text-xs font-medium text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
           >
-            Disattiva tutte le notifiche
+            {confirmDisableAll
+              ? "Conferma disattivazione"
+              : "Disattiva tutte le notifiche"}
           </button>
+          {confirmDisableAll && (
+            <span className="text-xs text-cream-200/70">
+              Tocca di nuovo per confermare.
+            </span>
+          )}
         </div>
       </section>
 
@@ -423,7 +473,7 @@ export function NotificationSettings({
                   type="button"
                   onClick={() => removeDevice(device.id)}
                   disabled={disabled}
-                  className="rounded-full px-3 py-1.5 text-xs text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
+                  className="min-h-11 rounded-full px-4 py-2 text-xs text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
                 >
                   Rimuovi
                 </button>
@@ -433,21 +483,27 @@ export function NotificationSettings({
         )}
       </section>
 
-      {feedback && (
-        <p
-          role="status"
-          aria-live="polite"
-          className={
-            feedback.tone === "error"
-              ? "rounded-xl border border-christmas-red/40 bg-christmas-red/10 px-4 py-3 text-sm text-cream-100"
-              : feedback.tone === "success"
-                ? "rounded-xl border border-pine-300/40 bg-pine-700/20 px-4 py-3 text-sm text-cream-100"
-                : "rounded-xl border border-ice-300/30 bg-ice-900/30 px-4 py-3 text-sm text-ice-200"
-          }
-        >
-          {feedback.text}
-        </p>
-      )}
+      {/* Live region fissa: il messaggio resta visibile su mobile anche quando
+          il pulsante che l'ha generato è fuori schermo. */}
+      <div
+        aria-live={feedback?.tone === "error" ? "assertive" : "polite"}
+        className="pointer-events-none fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 sm:bottom-20"
+      >
+        {feedback && (
+          <p
+            role={feedback.tone === "error" ? "alert" : "status"}
+            className={
+              feedback.tone === "error"
+                ? "w-full max-w-md rounded-xl border border-christmas-red/40 bg-pine-950/95 px-4 py-3 text-sm text-cream-100 shadow-[var(--shadow-card)]"
+                : feedback.tone === "success"
+                  ? "w-full max-w-md rounded-xl border border-pine-300/40 bg-pine-950/95 px-4 py-3 text-sm text-cream-100 shadow-[var(--shadow-card)]"
+                  : "w-full max-w-md rounded-xl border border-ice-300/30 bg-pine-950/95 px-4 py-3 text-sm text-ice-200 shadow-[var(--shadow-card)]"
+            }
+          >
+            {feedback.text}
+          </p>
+        )}
+      </div>
     </div>
   );
 }

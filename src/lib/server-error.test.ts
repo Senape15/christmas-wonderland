@@ -27,7 +27,7 @@ describe("reportServerError", () => {
       message: "new row violates row-level security policy",
     });
 
-    expect(message).toBe("new row violates row-level security policy");
+    expect(message).toBe("Non hai il permesso per eseguire questa operazione.");
   });
 
   it("redatto token, chiavi e indirizzi email nel messaggio restituito", () => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import { NavIcon } from "@/components/layout/nav-icons";
@@ -46,6 +46,20 @@ export function AdventCalendar({
   onOpenDay,
 }: AdventCalendarProps) {
   const reducedMotion = useReducedMotion();
+  // Il giorno corrente è calcolato solo dopo il mount: nessun `Date.now()`
+  // finisce nel render server, quindi non ci sono mismatch di idratazione.
+  const [today, setToday] = useState<number | null>(null);
+  useEffect(() => {
+    const parts = new Intl.DateTimeFormat("en-GB", {
+      timeZone: "Europe/Rome",
+      day: "2-digit",
+      month: "2-digit",
+    }).formatToParts(new Date());
+    const day = Number(parts.find((part) => part.type === "day")?.value);
+    const month = Number(parts.find((part) => part.type === "month")?.value);
+    const current = month === 12 && day >= 1 && day <= 24 ? day : null;
+    queueMicrotask(() => setToday(current));
+  }, []);
 
   const counts = useMemo(() => {
     let opened = 0;
@@ -79,10 +93,11 @@ export function AdventCalendar({
         </span>
       </div>
 
-      <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-8 sm:gap-2 lg:grid-cols-12">
+      <div className="grid grid-cols-5 gap-1.5 min-[360px]:grid-cols-6 sm:grid-cols-8 sm:gap-2 lg:grid-cols-12">
         {days.map((day) => {
           const isPending = pendingDay === day.dayNumber;
           const isLocked = day.state === "locked";
+          const isToday = today === day.dayNumber;
 
           return (
             <motion.button
@@ -91,8 +106,8 @@ export function AdventCalendar({
               disabled={isLocked || isPending}
               onClick={() => onOpenDay(day.dayNumber)}
               aria-label={`Giorno ${day.dayNumber}, ${STATE_LABEL[day.state].toLowerCase()}${
-                day.isUnlocked && day.title ? `: ${day.title}` : ""
-              }`}
+                isToday ? ", oggi" : ""
+              }${day.isUnlocked && day.title ? `: ${day.title}` : ""}`}
               whileHover={
                 !isLocked && !isPending && !reducedMotion
                   ? { y: -2, scale: 1.02 }
@@ -104,14 +119,29 @@ export function AdventCalendar({
               className={cn(
                 "relative flex aspect-square min-h-12 flex-col items-center justify-center gap-0.5 overflow-hidden rounded-xl border px-1 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:ring-offset-2 focus-visible:ring-offset-pine-950 sm:rounded-2xl",
                 STATE_STYLE[day.state],
-                isPending && "animate-pulse"
+                isPending && "animate-pulse",
+                isToday &&
+                  "ring-2 ring-gold ring-offset-1 ring-offset-pine-950"
               )}
             >
               <span
                 aria-hidden="true"
                 className="absolute inset-x-2 top-1.5 h-px rounded-full bg-current opacity-20"
               />
-              <span className="text-base font-bold leading-none tabular-nums sm:text-lg">
+              {isToday && (
+                <span
+                  aria-hidden="true"
+                  className="absolute right-0 top-0 rounded-bl-lg bg-gold px-1 py-px text-[8px] font-bold uppercase leading-tight text-pine-950"
+                >
+                  Oggi
+                </span>
+              )}
+              <span
+                className={cn(
+                  "text-base font-bold leading-none tabular-nums sm:text-lg",
+                  isToday && "mt-2"
+                )}
+              >
                 {day.dayNumber}
               </span>
               {isPending ? (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { AlbumView } from "@/components/memories/AlbumView";
 import { CollectionView } from "@/components/memories/CollectionView";
@@ -29,6 +29,12 @@ export function MemoriesHub({
   photos: UserPhotosData;
 }) {
   const [tab, setTab] = useState<Tab>("giornate");
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
+    giornate: null,
+    ricordi: null,
+    sfere: null,
+    foto: null,
+  });
 
   const openedDays = timeline.days.filter((day) => day.isOpened).length;
 
@@ -64,6 +70,26 @@ export function MemoriesHub({
     },
   ];
 
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const count = tabs.length;
+    const nextIndex =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? count - 1
+          : event.key === "ArrowRight"
+            ? (index + 1) % count
+            : (index - 1 + count) % count;
+    const next = tabs[nextIndex];
+    setTab(next.key);
+    tabRefs.current[next.key]?.focus();
+  };
+
   return (
     <div>
       <div className="mb-5 grid grid-cols-3 gap-2.5">
@@ -92,13 +118,20 @@ export function MemoriesHub({
       </div>
 
       <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4" role="tablist" aria-label="Ricordi">
-        {tabs.map((item) => (
+        {tabs.map((item, index) => (
           <button
             key={item.key}
+            ref={(node) => {
+              tabRefs.current[item.key] = node;
+            }}
+            id={`memories-tab-${item.key}`}
             type="button"
             role="tab"
             aria-selected={tab === item.key}
+            aria-controls={`memories-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
             onClick={() => setTab(item.key)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={cn(
               "inline-flex min-h-11 items-center gap-2 rounded-full border px-4 py-2 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
               tab === item.key
@@ -120,12 +153,23 @@ export function MemoriesHub({
         ))}
       </div>
 
-      {tab === "giornate" && <TimelineView data={timeline} />}
-      {tab === "ricordi" && <AlbumView data={album} />}
-      {tab === "sfere" && (
-        <CollectionView data={collection} initialTab="sfere" />
-      )}
-      {tab === "foto" && <PhotoGallery data={photos} />}
+      {tabs.map((item) => (
+        <div
+          key={item.key}
+          id={`memories-panel-${item.key}`}
+          role="tabpanel"
+          aria-labelledby={`memories-tab-${item.key}`}
+          tabIndex={-1}
+          hidden={tab !== item.key}
+        >
+          {item.key === "giornate" && <TimelineView data={timeline} />}
+          {item.key === "ricordi" && <AlbumView data={album} />}
+          {item.key === "sfere" && (
+            <CollectionView data={collection} initialTab="sfere" />
+          )}
+          {item.key === "foto" && <PhotoGallery data={photos} />}
+        </div>
+      ))}
 
       <Link
         href="/dashboard/ricordo-24"

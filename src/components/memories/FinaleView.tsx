@@ -1,11 +1,12 @@
+import Link from "next/link";
 import type { FinaleData } from "@/types/memories";
-import { EmptyState, PhaseNotice, StatChip } from "./ui";
+import { EmptyState, StatChip } from "./ui";
 
 export function FinaleView({ data }: { data: FinaleData }) {
   if (!data.available) {
     return (
       <div>
-        {!data.phase6Ready && <PhaseNotice />}
+        {!data.phase6Ready && <FinaleNotice />}
         <div className="rounded-2xl border border-ice-300/30 bg-ice-900/30 p-8 text-center">
           <div className="text-4xl" aria-hidden="true">🌟</div>
           <h3 className="mt-3 font-display text-xl font-semibold text-cream-50">
@@ -26,7 +27,7 @@ export function FinaleView({ data }: { data: FinaleData }) {
 
   return (
     <div>
-      {!data.phase6Ready && <PhaseNotice />}
+      {!data.phase6Ready && <FinaleNotice />}
 
       <div className="memory-book mb-8 rounded-2xl border border-gold/40 p-6 text-center">
         <div className="text-5xl" aria-hidden="true">🎄</div>
@@ -76,9 +77,17 @@ export function FinaleView({ data }: { data: FinaleData }) {
               )}
             </div>
           ) : (
-            <p className="mt-4 text-sm text-cream-300/70">
-              La rivelazione resta sigillata finché la scatola finale non verrà aperta.
-            </p>
+            <div className="mt-4 flex flex-col items-start gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <p className="text-sm text-cream-300/70">
+                La rivelazione resta sigillata finché la scatola finale non verrà aperta.
+              </p>
+              <Link
+                href="/dashboard/calendario?giorno=24"
+                className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-gold/50 bg-gold/15 px-4 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+              >
+                Apri la scatola finale
+              </Link>
+            </div>
           )}
         </section>
       )}
@@ -156,6 +165,20 @@ export function FinaleView({ data }: { data: FinaleData }) {
           )}
         </section>
       </div>
+    </div>
+  );
+}
+
+/** Avviso neutro: nessun dettaglio tecnico o nome di migrazione a schermo. */
+function FinaleNotice() {
+  return (
+    <div
+      role="status"
+      className="mb-6 rounded-2xl border border-ice-300/35 bg-ice-900/40 px-4 py-3 text-sm text-ice-200"
+    >
+      <strong className="font-semibold">Alcune funzionalità non sono ancora attive.</strong>{" "}
+      I ricordi già raccolti restano consultabili; le opzioni mancanti
+      compariranno quando la sezione sarà disponibile.
     </div>
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition, type KeyboardEvent } from "react";
 import type { CollectionData, SphereItem } from "@/types/memories";
 import { openMemorySphereAction } from "@/lib/memories-actions";
 import {
@@ -28,6 +28,11 @@ export function CollectionView({
   initialTab?: Tab;
 }) {
   const [tab, setTab] = useState<Tab>(initialTab);
+  const tabRefs = useRef<Record<Tab, HTMLButtonElement | null>>({
+    oggetti: null,
+    simboli: null,
+    sfere: null,
+  });
   const [openSphere, setOpenSphere] = useState<SphereItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -62,6 +67,26 @@ export function CollectionView({
     },
   ];
 
+  const handleTabKeyDown = (
+    event: KeyboardEvent<HTMLButtonElement>,
+    index: number
+  ) => {
+    if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    const count = tabs.length;
+    const nextIndex =
+      event.key === "Home"
+        ? 0
+        : event.key === "End"
+          ? count - 1
+          : event.key === "ArrowRight"
+            ? (index + 1) % count
+            : (index - 1 + count) % count;
+    const next = tabs[nextIndex];
+    setTab(next.key);
+    tabRefs.current[next.key]?.focus();
+  };
+
   return (
     <div>
       {!data.phase6Ready && <PhaseNotice />}
@@ -73,15 +98,22 @@ export function CollectionView({
       </div>
 
       <div className="mb-6 flex flex-wrap gap-2" role="tablist" aria-label="Collezioni">
-        {tabs.map((item) => (
+        {tabs.map((item, index) => (
           <button
             key={item.key}
+            ref={(node) => {
+              tabRefs.current[item.key] = node;
+            }}
+            id={`collection-tab-${item.key}`}
             type="button"
             role="tab"
             aria-selected={tab === item.key}
+            aria-controls={`collection-panel-${item.key}`}
+            tabIndex={tab === item.key ? 0 : -1}
             onClick={() => setTab(item.key)}
+            onKeyDown={(event) => handleTabKeyDown(event, index)}
             className={cn(
-              "rounded-full border px-4 py-2 text-sm font-medium transition-colors",
+              "min-h-11 rounded-full border px-4 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold",
               tab === item.key
                 ? "border-gold bg-gold text-pine-950"
                 : "border-cream-300/20 text-cream-200/75 hover:border-gold/50"
@@ -98,8 +130,14 @@ export function CollectionView({
         </p>
       )}
 
-      {tab === "oggetti" &&
-        (data.objects.length === 0 ? (
+      <div
+        id="collection-panel-oggetti"
+        role="tabpanel"
+        aria-labelledby="collection-tab-oggetti"
+        tabIndex={-1}
+        hidden={tab !== "oggetti"}
+      >
+        {data.objects.length === 0 ? (
           <EmptyState icon="🎁" title="Nessun oggetto trovato" description="Gli oggetti scoperti nelle caselle e nei regali appariranno qui." />
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
@@ -153,10 +191,17 @@ export function CollectionView({
               </article>
             ))}
           </div>
-        ))}
+        )}
+      </div>
 
-      {tab === "simboli" &&
-        (data.symbols.length === 0 ? (
+      <div
+        id="collection-panel-simboli"
+        role="tabpanel"
+        aria-labelledby="collection-tab-simboli"
+        tabIndex={-1}
+        hidden={tab !== "simboli"}
+      >
+        {data.symbols.length === 0 ? (
           <EmptyState icon="⭐" title="Nessun simbolo trovato" description="I simboli natalizi si sbloccano aprendo i regali e rispettando le condizioni di scoperta." />
         ) : (
           <div className="grid gap-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -188,10 +233,17 @@ export function CollectionView({
               </article>
             ))}
           </div>
-        ))}
+        )}
+      </div>
 
-      {tab === "sfere" &&
-        (data.spheres.length === 0 ? (
+      <div
+        id="collection-panel-sfere"
+        role="tabpanel"
+        aria-labelledby="collection-tab-sfere"
+        tabIndex={-1}
+        hidden={tab !== "sfere"}
+      >
+        {data.spheres.length === 0 ? (
           <EmptyState icon="🔮" title="Nessuna sfera sbloccata" description="Le sfere della memoria compaiono quando apri i giorni che le contengono e soddisfi le loro condizioni." />
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
@@ -219,14 +271,15 @@ export function CollectionView({
                   type="button"
                   onClick={() => handleOpenSphere(sphere)}
                   disabled={pending}
-                  className="mt-4 rounded-full border border-gold/60 px-4 py-1.5 text-xs font-semibold text-gold-light transition-colors hover:bg-gold hover:text-pine-950 disabled:opacity-50"
+                  className="mt-4 min-h-11 rounded-full border border-gold/60 px-4 py-1.5 text-xs font-semibold text-gold-light transition-colors hover:bg-gold hover:text-pine-950 disabled:opacity-50"
                 >
                   {pending ? "Apertura…" : sphere.isNew ? "Apri la nuova sfera" : "Rileggi"}
                 </button>
               </article>
             ))}
           </div>
-        ))}
+        )}
+      </div>
 
       {openSphere && (
         <MemoryModal title={openSphere.title} onClose={() => setOpenSphere(null)}>

@@ -1,7 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
+
+const FOCUSABLE_SELECTOR = [
+  "a[href]",
+  "button:not([disabled])",
+  "input:not([disabled]):not([type='hidden'])",
+  "select:not([disabled])",
+  "textarea:not([disabled])",
+  "summary",
+  '[tabindex]:not([tabindex="-1"])',
+].join(", ");
+
+const FIELD_SELECTOR =
+  "input:not([disabled]):not([type='hidden']), select:not([disabled]), textarea:not([disabled])";
 
 export function SectionHeader({
   title,
@@ -68,37 +81,108 @@ export function Modal({
   title,
   children,
   wide = false,
+  closeOnBackdrop = true,
 }: {
   open: boolean;
   onClose: () => void;
   title: string;
   children: React.ReactNode;
   wide?: boolean;
+  /** Le conferme non si chiudono cliccando fuori, per evitare dismissal accidentali. */
+  closeOnBackdrop?: boolean;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
+  const onCloseRef = useRef(onClose);
+  const titleId = useId();
+
+  useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
-    const handler = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+
+    const panel = panelRef.current;
+    const trigger =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const focusables = () =>
+      panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+          ).filter(
+            (element) =>
+              element.offsetParent !== null || element === document.activeElement
+          )
+        : [];
+
+    // Si privilegia il primo campo del form; in sua mancanza il primo controllo.
+    (panel?.querySelector<HTMLElement>(FIELD_SELECTOR) ?? focusables()[0] ?? panel)?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusables();
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      const active = document.activeElement;
+      const outside = !panel?.contains(active);
+      if (event.shiftKey && (active === first || outside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || outside)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
-  }, [open, onClose]);
+
+    document.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      trigger?.focus();
+    };
+  }, [open]);
 
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-night-900/80 p-4 backdrop-blur-sm">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-night-900/80 p-4 backdrop-blur-sm"
+      onClick={
+        closeOnBackdrop
+          ? (event) => {
+              if (event.target === event.currentTarget) onClose();
+            }
+          : undefined
+      }
+    >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
-        aria-label={title}
+        aria-labelledby={titleId}
+        tabIndex={-1}
         className={cn(
-          "max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-cream-300/20 bg-pine-900 shadow-2xl",
+          "max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-cream-300/20 bg-pine-900 shadow-2xl outline-none",
           wide ? "max-w-4xl" : "max-w-xl"
         )}
       >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-cream-300/10 bg-pine-900 px-5 py-4">
-          <h2 className="font-display text-lg font-semibold text-cream-50">{title}</h2>
+          <h2 id={titleId} className="font-display text-lg font-semibold text-cream-50">
+            {title}
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -120,15 +204,17 @@ export function ConfirmDialog({
   onConfirm,
   title,
   message,
+  confirmLabel = "Elimina",
 }: {
   open: boolean;
   onCancel: () => void;
   onConfirm: () => void;
   title: string;
   message: string;
+  confirmLabel?: string;
 }) {
   return (
-    <Modal open={open} onClose={onCancel} title={title}>
+    <Modal open={open} onClose={onCancel} title={title} closeOnBackdrop={false}>
       <p className="text-sm leading-relaxed text-cream-100/85">{message}</p>
       <div className="mt-6 flex justify-end gap-3">
         <button
@@ -143,12 +229,14 @@ export function ConfirmDialog({
           onClick={onConfirm}
           className="rounded-lg bg-christmas-red px-4 py-2 text-sm font-semibold text-white hover:bg-christmas-red-dark"
         >
-          Elimina
+          {confirmLabel}
         </button>
       </div>
     </Modal>
   );
 }
+
+const TOAST_MS = 5000;
 
 export function Toast({
   message,
@@ -159,14 +247,49 @@ export function Toast({
   tone?: "success" | "error";
   onClose: () => void;
 }) {
+  const [paused, setPaused] = useState(false);
+  const remainingRef = useRef(TOAST_MS);
+  const deadlineRef = useRef<number | null>(null);
+  const onCloseRef = useRef(onClose);
+
   useEffect(() => {
-    const timer = window.setTimeout(onClose, 5000);
-    return () => window.clearTimeout(timer);
-  }, [message, onClose]);
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    remainingRef.current = TOAST_MS;
+    deadlineRef.current = null;
+  }, [message]);
+
+  useEffect(() => {
+    if (paused) return;
+    const delay = Math.max(0, remainingRef.current);
+    if (delay === 0) {
+      onCloseRef.current();
+      return;
+    }
+    deadlineRef.current = Date.now() + delay;
+    const timer = window.setTimeout(() => onCloseRef.current(), delay);
+    return () => {
+      window.clearTimeout(timer);
+      if (deadlineRef.current !== null) {
+        remainingRef.current = Math.max(0, deadlineRef.current - Date.now());
+        deadlineRef.current = null;
+      }
+    };
+  }, [message, paused]);
 
   return (
     <div
-      role="status"
+      role={tone === "error" ? "alert" : "status"}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocusCapture={() => setPaused(true)}
+      onBlurCapture={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setPaused(false);
+        }
+      }}
       className={cn(
         "fixed bottom-5 right-5 z-[60] flex max-w-sm items-start gap-3 rounded-xl border px-4 py-3 text-sm shadow-2xl",
         tone === "success"
@@ -175,7 +298,12 @@ export function Toast({
       )}
     >
       <span>{message}</span>
-      <button type="button" onClick={onClose} aria-label="Chiudi notifica" className="ml-auto opacity-60 hover:opacity-100">
+      <button
+        type="button"
+        onClick={onClose}
+        aria-label="Chiudi notifica"
+        className="ml-auto opacity-60 hover:opacity-100"
+      >
         ✕
       </button>
     </div>

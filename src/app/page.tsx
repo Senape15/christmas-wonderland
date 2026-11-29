@@ -6,20 +6,20 @@ export default function Home() {
           Christmas Wonderland
         </h1>
         <p className="text-xl text-white/90 mb-8">
-          An interactive Advent calendar experience in a navigable Christmas village
+          Un calendario dell&apos;Avvento interattivo in un villaggio natalizio da esplorare
         </p>
         <div className="flex flex-col sm:flex-row gap-4 justify-center">
           <a
             href="/login"
             className="px-8 py-3 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-full transition-colors shadow-lg"
           >
-            Start Your Adventure
+            Inizia la tua avventura
           </a>
           <a
             href="/about"
             className="px-8 py-3 bg-white/10 hover:bg-white/20 text-white font-semibold rounded-full border border-white/30 transition-colors"
           >
-            Learn More
+            Scopri di più
           </a>
         </div>
       </div>

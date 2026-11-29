@@ -7,11 +7,17 @@ import {
   adminSendNotificationNow,
   adminSendTestNotification,
 } from "@/lib/push/admin-actions";
+import { NOTIFICATION_STATUS_OPTIONS } from "@/lib/admin/resources";
 import { cn } from "@/lib/utils";
 import type {
   AdminSendResult,
 } from "@/lib/push/admin-actions";
-import type { NotificationOpsSnapshot } from "@/types/notifications";
+import {
+  NOTIFICATION_KIND_LABELS,
+  type NotificationOpsSnapshot,
+  type ScheduledNotificationView,
+} from "@/types/notifications";
+import { ConfirmDialog } from "./ui";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -32,6 +38,15 @@ const STATUS_STYLES: Record<string, string> = {
   skipped: "bg-cream-300/10 text-cream-200/70",
 };
 
+/** Etichette condivise con il registro risorse (stessi valori DB). */
+const STATUS_LABELS: Record<string, string> = Object.fromEntries(
+  NOTIFICATION_STATUS_OPTIONS.map((option) => [option.value, option.label])
+);
+
+function kindLabel(kind: string): string {
+  return NOTIFICATION_KIND_LABELS[kind as keyof typeof NOTIFICATION_KIND_LABELS] ?? kind;
+}
+
 function StatusBadge({ status }: { status: string }) {
   return (
     <span
@@ -40,7 +55,7 @@ function StatusBadge({ status }: { status: string }) {
         STATUS_STYLES[status] ?? STATUS_STYLES.skipped
       )}
     >
-      {status}
+      {STATUS_LABELS[status] ?? "Sconosciuto"}
     </span>
   );
 }
@@ -55,6 +70,7 @@ export function NotificationConsole({
   const [feedback, setFeedback] = useState<{ tone: "success" | "error"; text: string } | null>(
     null
   );
+  const [resendRow, setResendRow] = useState<ScheduledNotificationView | null>(null);
 
   const run = async (key: string, action: () => Promise<AdminSendResult>) => {
     setBusy(key);
@@ -69,6 +85,11 @@ export function NotificationConsole({
           (result.ok ? "Operazione completata." : "Operazione non riuscita."),
       });
       if (result.ok) router.refresh();
+    } catch {
+      setFeedback({
+        tone: "error",
+        text: "Si è verificato un errore durante l'operazione. Riprova tra qualche istante.",
+      });
     } finally {
       setBusy(null);
     }
@@ -165,8 +186,8 @@ export function NotificationConsole({
 
       {feedback && (
         <p
-          role="status"
-          aria-live="polite"
+          role={feedback.tone === "error" ? "alert" : "status"}
+          aria-live={feedback.tone === "error" ? "assertive" : "polite"}
           className={cn(
             "rounded-xl border px-4 py-3 text-sm",
             feedback.tone === "success"
@@ -190,7 +211,7 @@ export function NotificationConsole({
         </h3>
         {snapshot.scheduled.length === 0 ? (
           <p className="rounded-xl border border-cream-300/10 bg-pine-950/30 px-4 py-3 text-sm text-cream-200/60">
-            Nessuna notifica. Creane una qui sopra: potrai inviarla subito o
+            Nessuna notifica. Creane una qui sotto: potrai inviarla subito o
             programmarla.
           </p>
         ) : (
@@ -217,7 +238,7 @@ export function NotificationConsole({
                         </p>
                       )}
                     </td>
-                    <td className="px-4 py-3 text-cream-200/70">{row.kind}</td>
+                    <td className="px-4 py-3 text-cream-200/70">{kindLabel(row.kind)}</td>
                     <td className="px-4 py-3 text-cream-200/70">
                       {formatDate(row.scheduledFor)}
                     </td>
@@ -230,11 +251,7 @@ export function NotificationConsole({
                         <button
                           type="button"
                           disabled={disabled || !snapshot.pushConfigured}
-                          onClick={() =>
-                            run(`send-${row.id}`, () =>
-                              adminSendNotificationNow(row.id, true)
-                            )
-                          }
+                          onClick={() => setResendRow(row)}
                           className="rounded-md px-2 py-1 text-xs text-gold-light hover:bg-gold/10 disabled:opacity-50"
                         >
                           {busy === `send-${row.id}` ? "Invio…" : "Reinvia"}
@@ -279,7 +296,7 @@ export function NotificationConsole({
                   {formatDate(delivery.createdAt)}
                 </span>
                 <span className="text-cream-100/85">{delivery.userEmail}</span>
-                <span className="text-cream-200/55">{delivery.kind}</span>
+                <span className="text-cream-200/55">{kindLabel(delivery.kind)}</span>
                 <StatusBadge status={delivery.status} />
                 {delivery.error && (
                   <span className="w-full truncate text-christmas-red-light/80">
@@ -291,6 +308,25 @@ export function NotificationConsole({
           </ul>
         )}
       </div>
+
+      <ConfirmDialog
+        open={resendRow !== null}
+        onCancel={() => setResendRow(null)}
+        onConfirm={() => {
+          const row = resendRow;
+          setResendRow(null);
+          if (row) {
+            void run(`send-${row.id}`, () => adminSendNotificationNow(row.id, true));
+          }
+        }}
+        title="Conferma reinvio"
+        message={
+          resendRow
+            ? `Reinviare «${resendRow.title}» a ${resendRow.recipients} ${resendRow.recipients === 1 ? "destinatario" : "destinatari"}? La notifica verrà inviata di nuovo ai dispositivi attivi.`
+            : "Reinviare la notifica selezionata?"
+        }
+        confirmLabel="Reinvia"
+      />
     </section>
   );
 }

@@ -7,7 +7,7 @@ export default function AdminPhotosPage() {
     <AdminResourcePage
       resourceKeys={["user_photos"]}
       title="Fotografie"
-      description="Foto caricate dagli utenti nel bucket protetto wonderland-media. Carica nuove immagini dalle sezioni che supportano image_url."
+      description="Le foto degli utenti sono in un bucket privato e si aprono tramite URL firmati e scadono. Le immagini caricate dagli amministratori nelle sezioni con image_url usano invece URL pubblici."
     />
   );
 }

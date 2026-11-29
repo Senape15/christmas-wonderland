@@ -23,12 +23,12 @@ function Shell({ children }: { children: React.ReactNode }) {
 async function LoginData({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; registered?: string }>;
 }) {
-  const { error } = await searchParams;
+  const { error, registered } = await searchParams;
   return (
     <Shell>
-      <LoginForm initialError={error ?? null} />
+      <LoginForm initialError={error ?? null} registered={registered === "1"} />
     </Shell>
   );
 }
@@ -36,7 +36,7 @@ async function LoginData({
 export default function LoginPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string }>;
+  searchParams: Promise<{ error?: string; registered?: string }>;
 }) {
   return (
     <Suspense fallback={<Shell>Caricamento…</Shell>}>

@@ -15,7 +15,7 @@ describe("manifest PWA", () => {
     expect(value.display).toBe("standalone");
     expect(value.start_url).toBe("/dashboard");
     expect(value.scope).toBe("/");
-    expect(value.orientation).toBe("portrait");
+    expect(value.orientation).toBe("any");
   });
 
   it("usa i colori del tema natalizio", () => {

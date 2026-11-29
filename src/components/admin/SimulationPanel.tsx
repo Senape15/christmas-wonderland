@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { clearSimulation, saveSimulation } from "@/lib/admin/special-actions";
 import { buildSimulationPreview, isSimulationDateValid } from "@/lib/admin/simulation";
 import type { DayOverviewRow, SimulationState } from "@/lib/services/admin";
-import { SectionHeader, Toast } from "./ui";
+import { ConfirmDialog, SectionHeader, Toast } from "./ui";
 
 export function SimulationPanel({
   days,
@@ -20,6 +20,7 @@ export function SimulationPanel({
   const [note, setNote] = useState(simulation.note);
   const [active, setActive] = useState(simulation.active);
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   const preview = useMemo(
     () =>
@@ -38,23 +39,49 @@ export function SimulationPanel({
   const unlockedCount = preview.filter((day) => day.wouldBeUnlocked).length;
 
   function save() {
+    const snapshot = { date, note, active };
+    const rollback = () => {
+      setDate(snapshot.date);
+      setNote(snapshot.note);
+      setActive(snapshot.active);
+    };
     startTransition(async () => {
-      const result = await saveSimulation({ date, note, active });
-      setToast({
-        message: result.ok ? "Simulazione salvata (solo anteprima admin)." : (result.error ?? "Errore."),
-        tone: result.ok ? "success" : "error",
-      });
-      if (result.ok) router.refresh();
+      try {
+        const result = await saveSimulation(snapshot);
+        if (result.ok) {
+          setToast({
+            message: "Simulazione salvata (solo anteprima admin).",
+            tone: "success",
+          });
+          router.refresh();
+        } else {
+          rollback();
+          setToast({
+            message: result.error ?? "Salvataggio non riuscito: riprova.",
+            tone: "error",
+          });
+        }
+      } catch {
+        rollback();
+        setToast({ message: "Salvataggio non riuscito: riprova.", tone: "error" });
+      }
     });
   }
 
   function clear() {
     startTransition(async () => {
-      const result = await clearSimulation();
-      setToast({ message: result.ok ? "Simulazione rimossa." : (result.error ?? "Errore."), tone: result.ok ? "success" : "error" });
-      if (result.ok) {
-        setActive(false);
-        router.refresh();
+      try {
+        const result = await clearSimulation();
+        setToast({
+          message: result.ok ? "Simulazione rimossa." : (result.error ?? "Errore."),
+          tone: result.ok ? "success" : "error",
+        });
+        if (result.ok) {
+          setActive(false);
+          router.refresh();
+        }
+      } catch {
+        setToast({ message: "Rimozione non riuscita: riprova.", tone: "error" });
       }
     });
   }
@@ -95,10 +122,22 @@ export function SimulationPanel({
         <button type="button" onClick={save} disabled={pending || !isSimulationDateValid(date)} className="rounded-lg bg-gold px-5 py-2 text-sm font-semibold text-pine-950 disabled:opacity-50">
           Salva simulazione
         </button>
-        <button type="button" onClick={clear} disabled={pending} className="rounded-lg border border-cream-300/25 px-5 py-2 text-sm text-cream-100 disabled:opacity-50">
+        <button type="button" onClick={() => setConfirmClear(true)} disabled={pending} className="min-h-11 rounded-lg border border-cream-300/25 px-5 py-2 text-sm text-cream-100 disabled:opacity-50">
           Rimuovi simulazione
         </button>
       </div>
+
+      <ConfirmDialog
+        open={confirmClear}
+        onCancel={() => setConfirmClear(false)}
+        onConfirm={() => {
+          setConfirmClear(false);
+          clear();
+        }}
+        title="Conferma rimozione simulazione"
+        message="Rimuovere la simulazione salvata? L'anteprima tornerà alla data reale."
+        confirmLabel="Rimuovi simulazione"
+      />
 
       <section className="space-y-3">
         <div className="flex items-end justify-between gap-3">

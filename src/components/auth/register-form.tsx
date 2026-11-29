@@ -2,10 +2,26 @@
 
 import * as React from "react";
 import { useActionState } from "react";
+import { useFormStatus } from "react-dom";
 import { useRouter } from "next/navigation";
 import { register, type RegisterState } from "@/lib/auth-actions";
 
 const initialState: RegisterState = { error: null, ok: false };
+
+function SubmitButton() {
+  // useFormStatus va chiamato in un figlio del form: così il pulsante resta
+  // disabilitato per tutta la richiesta e non si possono inviare doppi submit.
+  const { pending } = useFormStatus();
+  return (
+    <button
+      type="submit"
+      disabled={pending}
+      className="w-full py-2 px-4 rounded-md bg-red-600 text-white font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
+    >
+      {pending ? "Registrazione…" : "Registrati"}
+    </button>
+  );
+}
 
 export function RegisterForm() {
   const [state, formAction] = useActionState(register, initialState);
@@ -37,6 +53,7 @@ export function RegisterForm() {
           id="register-email"
           name="email"
           type="email"
+          autoComplete="email"
           className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           placeholder="nome.utente@example.com"
           required
@@ -49,6 +66,7 @@ export function RegisterForm() {
           id="register-password"
           name="password"
           type="password"
+          autoComplete="new-password"
           className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           placeholder="Almeno 8 caratteri"
           required
@@ -62,6 +80,7 @@ export function RegisterForm() {
           id="register-confirm"
           name="confirmPassword"
           type="password"
+          autoComplete="new-password"
           className="w-full rounded-md border border-input bg-transparent px-3 py-2 text-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           placeholder="Ripeti la password"
           required
@@ -74,12 +93,7 @@ export function RegisterForm() {
         </div>
       )}
 
-      <button
-        type="submit"
-        className="w-full py-2 px-4 rounded-md bg-red-600 text-white font-medium hover:bg-red-700 transition-colors disabled:opacity-50"
-      >
-        Registrati
-      </button>
+      <SubmitButton />
 
       <p className="text-xs text-white/60">
         Hai già un account?{" "}

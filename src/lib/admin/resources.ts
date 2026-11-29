@@ -1,4 +1,4 @@
-import { HOTSPOT_KINDS } from "@/types/village";
+import { HOTSPOT_KINDS, type HotspotKind } from "@/types/village";
 
 /**
  * Registro condiviso delle risorse amministrative.
@@ -72,9 +72,37 @@ export const DAY_OPTIONS = Array.from({ length: 24 }, (_, index) => ({
   label: `Giorno ${index + 1}`,
 }));
 
+/** Etichette italiane dei tipi illustrati: i valori salvati restano gli slug stabili. */
+const HOTSPOT_KIND_LABELS: Record<HotspotKind, string> = {
+  tree: "Albero",
+  fountain: "Fontana",
+  bench: "Panchina",
+  lamp: "Lampione",
+  mailbox: "Cassetta delle lettere",
+  "post-counter": "Ufficio postale",
+  archive: "Archivio",
+  sled: "Slitta",
+  oven: "Forno",
+  "pastry-window": "Vetrina dei dolci",
+  "cafe-table": "Tavolo della caffetteria",
+  pantry: "Dispensa",
+  "toy-train": "Treno giocattolo",
+  "toy-window": "Vetrina dei giocattoli",
+  "toy-shelf": "Scaffale dei giocattoli",
+  "rocking-horse": "Cavallo a dondolo",
+  workbench: "Banco da lavoro",
+  fireplace: "Camino",
+  "toy-machine": "Macchina dei giocattoli",
+  warehouse: "Magazzino",
+  bridge: "Ponte",
+  chalet: "Chalet",
+  "lake-sled": "Slitta sul lago",
+  "shore-lantern": "Lanterna sulla riva",
+};
+
 export const HOTSPOT_KIND_OPTIONS = HOTSPOT_KINDS.map((kind) => ({
   value: kind,
-  label: kind.replace(/-/g, " "),
+  label: HOTSPOT_KIND_LABELS[kind],
 }));
 
 export const NOTIFICATION_KIND_OPTIONS = [
@@ -94,6 +122,22 @@ export const NOTIFICATION_AUDIENCE_OPTIONS = [
   { value: "not_opened", label: "Chi non ha aperto il giorno" },
   { value: "user", label: "Un singolo utente" },
 ];
+
+/** Stati di invio delle notifiche: etichette italiane per tabelle e filtri admin. */
+export const NOTIFICATION_STATUS_OPTIONS = [
+  { value: "pending", label: "In attesa" },
+  { value: "sending", label: "Invio in corso" },
+  { value: "sent", label: "Inviata" },
+  { value: "failed", label: "Non riuscita" },
+  { value: "skipped", label: "Ignorata" },
+];
+
+/** Help minimale per i campi JSON: esempi validi, senza dettagli tecnici. */
+const CONDITIONS_HELP =
+  'Oggetto JSON, es. {"afterDay": 3}. I campi sono opzionali e combinati in AND; {} = nessuna condizione.';
+const RELATED_IDS_HELP =
+  'Array JSON di UUID, es. ["uuid-del-indizio"]. Lascia vuoto per nessun collegamento.';
+const NOTIFICATION_CONDITIONS_HELP = "Oggetto JSON opzionale, es. {}.";
 
 const day: FieldDef = {
   name: "day_number",
@@ -286,20 +330,20 @@ export const RESOURCES: Record<string, ResourceDef> = {
       day,
       { ...hotspot },
       { name: "kind", label: "Tipologia", type: "select", required: true, options: [
-        { value: "letter", label: "LETTER" },
-        { value: "object", label: "OBJECT" },
-        { value: "photo", label: "PHOTO" },
-        { value: "puzzle", label: "PUZZLE" },
-        { value: "password", label: "PASSWORD" },
-        { value: "clue", label: "CLUE" },
-        { value: "note", label: "NOTE" },
+        { value: "letter", label: "Lettera" },
+        { value: "object", label: "Oggetto" },
+        { value: "photo", label: "Fotografia" },
+        { value: "puzzle", label: "Enigma" },
+        { value: "password", label: "Password" },
+        { value: "clue", label: "Indizio" },
+        { value: "note", label: "Nota" },
       ] },
       { name: "content", label: "Testo personalizzato", type: "textarea" },
       { name: "image_url", label: "URL immagine", type: "text" },
       { name: "password_required", label: "Password obbligatoria", type: "boolean", help: "La password si configura nella sezione Password." },
       { name: "password_hint", label: "Suggerimento password", type: "text" },
       { name: "success_message", label: "Messaggio dopo lo sblocco", type: "textarea" },
-      { name: "activation_conditions", label: "Condizioni di attivazione (JSON)", type: "json", emptyValue: {} },
+      { name: "activation_conditions", label: "Condizioni di attivazione (JSON)", type: "json", emptyValue: {}, help: CONDITIONS_HELP },
       { name: "admin_notes", label: "Note private admin", type: "textarea" },
       { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       phase6Category,
@@ -319,7 +363,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
         type: "json",
         emptyValue: [],
         phase6: true,
-        help: "Solo indizi già scoperti vengono mostrati come collegati.",
+        help: `${RELATED_IDS_HELP} Solo indizi già scoperti vengono mostrati come collegati.`,
       },
       active,
     ],
@@ -340,7 +384,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "gift_id", label: "Regalo associato", type: "select", lookup: "gifts", uuid: true, required: true },
       day,
       location,
-      { name: "discovery_conditions", label: "Condizioni di scoperta (JSON)", type: "json", emptyValue: {} },
+      { name: "discovery_conditions", label: "Condizioni di scoperta (JSON)", type: "json", emptyValue: {}, help: CONDITIONS_HELP },
       phase6Category,
       phase6Rarity,
       phase6Silhouette,
@@ -362,7 +406,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       { name: "hint", label: "Suggerimento", type: "textarea" },
       { name: "points", label: "Punteggio", type: "number", min: 0, defaultValue: 1 },
       { name: "is_required", label: "Risposta obbligatoria", type: "boolean" },
-      { name: "unlock_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {} },
+      { name: "unlock_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {}, help: CONDITIONS_HELP },
       active,
     ],
     listFields: ["day_number", "question", "points", "is_active"],
@@ -478,12 +522,13 @@ export const RESOURCES: Record<string, ResourceDef> = {
         phase7: true,
         help: "Opzionale: identifica univocamente la notifica.",
       },
-      { name: "conditions", label: "Condizioni (JSON)", type: "json", emptyValue: {} },
+      { name: "conditions", label: "Condizioni (JSON)", type: "json", emptyValue: {}, help: NOTIFICATION_CONDITIONS_HELP },
       active,
       {
         name: "status",
         label: "Stato invio",
         type: "select",
+        options: NOTIFICATION_STATUS_OPTIONS,
         readonly: true,
         phase7: true,
       },
@@ -534,7 +579,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
       location,
       { name: "is_unlocked", label: "Sbloccata", type: "boolean" },
       { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
-      { name: "activation_conditions", label: "Condizioni (JSON)", type: "json", emptyValue: {} },
+      { name: "activation_conditions", label: "Condizioni (JSON)", type: "json", emptyValue: {}, help: CONDITIONS_HELP },
       { name: "unlocked_at", label: "Sbloccata il", type: "datetime", readonly: true, phase6: true },
       { name: "discovered_at", label: "Scoperta il", type: "datetime", readonly: true, phase6: true },
     ],
@@ -587,7 +632,7 @@ export const RESOURCES: Record<string, ResourceDef> = {
         uuid: true,
         help: "UUID del contenuto delle caselle a cui questo ricordo si riferisce.",
       },
-      { name: "activation_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {} },
+      { name: "activation_conditions", label: "Condizioni di sblocco (JSON)", type: "json", emptyValue: {}, help: CONDITIONS_HELP },
       { name: "sort_order", label: "Ordine", type: "number", min: 0, defaultValue: 0 },
       active,
     ],

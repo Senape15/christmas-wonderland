@@ -8,12 +8,17 @@ import type { UserPhotosData } from "@/types/memories";
 export function PhotoGallery({ data }: { data: UserPhotosData }) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{
     tone: "success" | "error";
     text: string;
   } | null>(null);
 
-  const run = (action: () => Promise<{ ok: boolean; error: string | null }>, success: string) => {
+  const run = (
+    action: () => Promise<{ ok: boolean; error: string | null }>,
+    success: string,
+    form?: HTMLFormElement
+  ) => {
     setFeedback(null);
     startTransition(async () => {
       const result = await action();
@@ -21,7 +26,11 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
         tone: result.ok ? "success" : "error",
         text: result.ok ? success : (result.error ?? "Operazione non riuscita."),
       });
-      if (result.ok) router.refresh();
+      if (result.ok) {
+        // Il form si svuota solo se il caricamento è davvero riuscito.
+        form?.reset();
+        router.refresh();
+      }
     });
   };
 
@@ -45,9 +54,9 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
             className="mt-4 grid gap-3 sm:grid-cols-[auto_1fr_auto] sm:items-end"
             onSubmit={(event) => {
               event.preventDefault();
-              const formData = new FormData(event.currentTarget);
-              run(() => uploadUserPhoto(formData), "Foto caricata.");
-              event.currentTarget.reset();
+              const form = event.currentTarget;
+              const formData = new FormData(form);
+              run(() => uploadUserPhoto(formData), "Foto caricata.", form);
             }}
           >
             <label className="block">
@@ -81,7 +90,7 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
             <button
               type="submit"
               disabled={pending}
-              className="rounded-full bg-gold px-5 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
+              className="min-h-11 rounded-full bg-gold px-5 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light disabled:opacity-50"
             >
               {pending ? "Caricamento…" : "Carica foto"}
             </button>
@@ -91,7 +100,7 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
 
       {feedback && (
         <p
-          role="status"
+          role={feedback.tone === "error" ? "alert" : "status"}
           className={
             feedback.tone === "success"
               ? "rounded-xl border border-pine-300/40 bg-pine-700/20 px-4 py-3 text-sm text-cream-100"
@@ -127,16 +136,31 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
                   <p className="truncate text-[11px] text-cream-200/55">
                     {photo.createdAtLabel}
                   </p>
+                  {confirmId === photo.id && (
+                    <p className="mt-1 text-[11px] font-medium text-christmas-red-light">
+                      Tocca di nuovo per confermare.
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() =>
-                    run(() => deleteUserPhoto(photo.id), "Foto eliminata.")
+                  onClick={() => {
+                    if (confirmId === photo.id) {
+                      setConfirmId(null);
+                      run(() => deleteUserPhoto(photo.id), "Foto eliminata.");
+                    } else {
+                      setConfirmId(photo.id);
+                    }
+                  }}
+                  aria-label={
+                    confirmId === photo.id
+                      ? `Conferma eliminazione della foto del giorno ${photo.dayNumber}`
+                      : `Elimina la foto del giorno ${photo.dayNumber}`
                   }
-                  className="shrink-0 rounded-full px-2 py-1 text-xs text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
+                  className="min-h-11 shrink-0 rounded-full px-4 py-2 text-xs font-medium text-christmas-red-light hover:bg-christmas-red/10 disabled:opacity-50"
                 >
-                  Elimina
+                  {confirmId === photo.id ? "Conferma" : "Elimina"}
                 </button>
               </div>
             </li>

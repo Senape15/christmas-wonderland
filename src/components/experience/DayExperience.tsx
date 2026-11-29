@@ -127,6 +127,47 @@ export function DayExperience({
     };
   }, []);
 
+  // Durante una verifica (password, quiz, scatola finale) il form viene
+  // marcato come occupato: il banner di aggiornamento PWA può così evitare
+  // un reload che interromperebbe la Server Action in corso.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    const observers: MutationObserver[] = [];
+    const timers: number[] = [];
+
+    const onSubmitCapture = (event: Event) => {
+      if (!(event.target instanceof HTMLFormElement)) return;
+      const form = event.target;
+      form.setAttribute("aria-busy", "true");
+      const submit = form.querySelector<HTMLButtonElement>('button[type="submit"]');
+      const safety = window.setTimeout(() => {
+        form.removeAttribute("aria-busy");
+      }, 15000);
+      timers.push(safety);
+      if (!submit) return;
+
+      const observer = new MutationObserver(() => {
+        if (submit.disabled) return;
+        form.removeAttribute("aria-busy");
+        window.clearTimeout(safety);
+        observer.disconnect();
+      });
+      observer.observe(submit, {
+        attributes: true,
+        attributeFilter: ["disabled"],
+      });
+      observers.push(observer);
+    };
+
+    panel.addEventListener("submit", onSubmitCapture, true);
+    return () => {
+      panel.removeEventListener("submit", onSubmitCapture, true);
+      for (const observer of observers) observer.disconnect();
+      for (const timer of timers) window.clearTimeout(timer);
+    };
+  }, []);
+
   const hotspotExpression = experience.hotspot?.nicoExpression;
   const expression: NicoExpression = isNicoExpression(hotspotExpression)
     ? hotspotExpression
@@ -150,6 +191,7 @@ export function DayExperience({
             title={experience.title}
             titleId={titleId}
             onClose={onClose}
+            onReveal={() => setRevealed(true)}
           />
         ) : (
           <>
@@ -449,11 +491,13 @@ function OpeningStage({
   title,
   titleId,
   onClose,
+  onReveal,
 }: {
   dayNumber: number;
   title: string;
   titleId: string;
   onClose: () => void;
+  onReveal: () => void;
 }) {
   const reducedMotion = useReducedMotion();
 
@@ -496,6 +540,14 @@ function OpeningStage({
         </p>
         <p className="mt-1 text-xs text-cream-300/60">La casella si sta aprendo…</p>
       </div>
+
+      <button
+        type="button"
+        onClick={onReveal}
+        className="inline-flex min-h-11 items-center rounded-full border border-gold/60 bg-gold/15 px-5 py-2 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+      >
+        Mostra subito i contenuti
+      </button>
     </div>
   );
 }

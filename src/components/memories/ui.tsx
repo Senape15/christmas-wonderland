@@ -30,7 +30,7 @@ export function FilterBar({
           onClick={() => onChange("")}
           aria-pressed={value === ""}
           className={cn(
-            "rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+            "min-h-11 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
             value === ""
               ? "border-gold bg-gold text-pine-950"
               : "border-cream-300/20 text-cream-200/75 hover:border-gold/50 hover:text-cream-50"
@@ -45,7 +45,7 @@ export function FilterBar({
             onClick={() => onChange(option.value)}
             aria-pressed={value === option.value}
             className={cn(
-              "inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
+              "inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium transition-colors",
               value === option.value
                 ? "border-gold bg-gold text-pine-950"
                 : "border-cream-300/20 text-cream-200/75 hover:border-gold/50 hover:text-cream-50"
@@ -93,10 +93,9 @@ export function PhaseNotice() {
       className="mb-6 rounded-2xl border border-ice-300/35 bg-ice-900/40 px-4 py-3 text-sm text-ice-200"
     >
       <strong className="font-semibold">Sezione non ancora attiva.</strong>{" "}
-      Per salvare i ricordi è necessario eseguire la migrazione{" "}
-      <code className="rounded bg-pine-950/60 px-1">006_memories_and_collections.sql</code>{" "}
-      nel progetto Supabase. Fino ad allora questa pagina mostra i dati già
-      disponibili delle fasi precedenti.
+      Per salvare i ricordi sarà necessario completare la configurazione del
+      servizio. Fino ad allora questa pagina mostra i dati già disponibili delle
+      fasi precedenti.
     </div>
   );
 }
@@ -127,21 +126,71 @@ export function MemoryModal({
   onClose: () => void;
   children: React.ReactNode;
 }) {
+  const panelRef = useRef<HTMLDivElement>(null);
   const closeRef = useRef<HTMLButtonElement>(null);
+  const onCloseRef = useRef(onClose);
 
   useEffect(() => {
+    onCloseRef.current = onClose;
+  }, [onClose]);
+
+  useEffect(() => {
+    const panel = panelRef.current;
+    // Riporta il focus sull'elemento che ha aperto il modale alla chiusura.
+    const previous =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+
+    const focusables = () =>
+      panel
+        ? Array.from(
+            panel.querySelectorAll<HTMLElement>(
+              'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), summary, [tabindex]:not([tabindex="-1"])'
+            )
+          ).filter((element) => element.offsetParent !== null)
+        : [];
+
     closeRef.current?.focus();
+
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") {
+        event.preventDefault();
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusables();
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      } else if (!panel?.contains(document.activeElement)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
+
     document.addEventListener("keydown", onKey);
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
+
     return () => {
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = previousOverflow;
+      previous?.focus();
     };
-  }, [onClose]);
+  }, []);
 
   return (
     <div
@@ -152,6 +201,7 @@ export function MemoryModal({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-label={title}
@@ -163,7 +213,7 @@ export function MemoryModal({
             ref={closeRef}
             type="button"
             onClick={onClose}
-            className="rounded-full border border-cream-300/25 px-3 py-1 text-sm text-cream-200 transition-colors hover:border-gold hover:text-gold-light"
+            className="min-h-11 rounded-full border border-cream-300/25 px-3 py-1 text-sm text-cream-200 transition-colors hover:border-gold hover:text-gold-light"
           >
             Chiudi
           </button>

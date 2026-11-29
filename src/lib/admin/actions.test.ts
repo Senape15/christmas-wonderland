@@ -177,7 +177,7 @@ describe("adminSave", () => {
     });
 
     expect(result.ok).toBe(false);
-    expect(result.error).toContain("null value in column");
+    expect(result.error).toContain("Campo obbligatorio mancante");
     expect(log).toHaveBeenCalledWith(
       "[admin/actions] errore originale",
       expect.objectContaining({ code: "23502" })

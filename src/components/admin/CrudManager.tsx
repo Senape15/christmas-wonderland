@@ -14,6 +14,14 @@ import { toInputDateTime } from "@/lib/admin/datetime";
 import type { AdminRow, LookupOption } from "@/lib/services/admin";
 import { ConfirmDialog, EmptyState, Modal, Toast } from "./ui";
 
+/**
+ * Deve restare allineato a PROTECTED_FROM_DELETE in src/lib/admin/actions.ts.
+ * quel file è di competenza server e non può essere modificato da qui.
+ */
+const PROTECTED_FROM_DELETE = new Set(["users", "advent_days", "village_locations"]);
+const IMAGE_UPLOAD_HINT = "Max 5 MB, JPEG/PNG/WebP/GIF/SVG.";
+const IMAGE_ACCEPT = "image/jpeg,image/png,image/webp,image/gif,image/svg+xml";
+
 interface CrudManagerProps {
   resourceKey: string;
   rows: AdminRow[];
@@ -102,11 +110,13 @@ export function CrudManager({
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
+  const [sort, setSort] = useState<{ field: string; direction: "asc" | "desc" } | null>(null);
 
   const editableFields = resource.fields.filter((field) => !field.readonly);
   const imageField = resource.fields.find(
     (field) => field.name === "image_url" || field.name === "photo_url" || field.name === "storage_path"
   );
+  const canDelete = !PROTECTED_FROM_DELETE.has(resourceKey);
 
   const term = search.trim().toLowerCase();
   const filteredRows = term
@@ -114,6 +124,45 @@ export function CrudManager({
         resource.listFields.some((name) => String(row[name] ?? "").toLowerCase().includes(term))
       )
     : rows;
+
+  // Ordinamento locale: non modifica i dati salvati, solo la vista tabellare.
+  const visibleRows = [...filteredRows];
+  if (sort) {
+    const sortedField = resource.fields.find((field) => field.name === sort.field);
+    const direction = sort.direction === "asc" ? 1 : -1;
+    visibleRows.sort((left, right) => {
+      const a = formatCell(sortedField, left[sort.field], lookups);
+      const b = formatCell(sortedField, right[sort.field], lookups);
+      return a.localeCompare(b, "it", { numeric: true, sensitivity: "base" }) * direction;
+    });
+  }
+
+  const deletingRow = rows.find((row) => String(row.id) === deletingId);
+  const deletingTitle = deletingRow ? rowTitle(deletingRow) : null;
+  const deleteMessage = deletingTitle
+    ? `Eliminare «${deletingTitle}»? Questa operazione è irreversibile.`
+    : "Eliminare l'elemento selezionato? Questa operazione è irreversibile.";
+
+  function fieldLabel(name: string): string {
+    return resource.fields.find((field) => field.name === name)?.label ?? name;
+  }
+
+  function rowTitle(row: AdminRow): string {
+    const title = formatCell(
+      resource.fields.find((field) => field.name === resource.titleField),
+      row[resource.titleField],
+      lookups
+    );
+    return title === "—" ? "elemento senza titolo" : title;
+  }
+
+  function toggleSort(name: string) {
+    setSort((current) =>
+      current?.field === name
+        ? { field: name, direction: current.direction === "asc" ? "desc" : "asc" }
+        : { field: name, direction: "asc" }
+    );
+  }
 
   function openCreate() {
     setValues(defaultFormValues(resource));
@@ -148,13 +197,20 @@ export function CrudManager({
     }
 
     startTransition(async () => {
-      const result = await adminSave(resourceKey, isNew ? null : (editing?.id as string), payload);
-      if (result.ok) {
-        setToast({ message: "Modifiche salvate correttamente.", tone: "success" });
-        closeEditor();
-        router.refresh();
-      } else {
-        setToast({ message: result.error ?? "Errore durante il salvataggio.", tone: "error" });
+      try {
+        const result = await adminSave(resourceKey, isNew ? null : (editing?.id as string), payload);
+        if (result.ok) {
+          setToast({ message: "Modifiche salvate correttamente.", tone: "success" });
+          closeEditor();
+          router.refresh();
+        } else {
+          setToast({ message: result.error ?? "Errore durante il salvataggio.", tone: "error" });
+        }
+      } catch {
+        setToast({
+          message: "Salvataggio non riuscito: riprova tra qualche istante.",
+          tone: "error",
+        });
       }
     });
   }
@@ -162,13 +218,21 @@ export function CrudManager({
   function handleDelete() {
     if (!deletingId) return;
     startTransition(async () => {
-      const result = await adminDelete(resourceKey, deletingId);
-      setDeletingId(null);
-      setToast({
-        message: result.ok ? "Elemento eliminato." : (result.error ?? "Eliminazione fallita."),
-        tone: result.ok ? "success" : "error",
-      });
-      if (result.ok) router.refresh();
+      try {
+        const result = await adminDelete(resourceKey, deletingId);
+        setDeletingId(null);
+        setToast({
+          message: result.ok ? "Elemento eliminato." : (result.error ?? "Eliminazione fallita."),
+          tone: result.ok ? "success" : "error",
+        });
+        if (result.ok) router.refresh();
+      } catch {
+        setDeletingId(null);
+        setToast({
+          message: "Eliminazione non riuscita: riprova tra qualche istante.",
+          tone: "error",
+        });
+      }
     });
   }
 
@@ -178,13 +242,21 @@ export function CrudManager({
     formData.append("file", file);
     setUploading(true);
     startTransition(async () => {
-      const result = await uploadAdminImage(formData);
-      setUploading(false);
-      if (result.ok && result.data) {
-        setValue(imageField.name, result.data.url);
-        setToast({ message: "Immagine caricata.", tone: "success" });
-      } else {
-        setToast({ message: result.error ?? "Caricamento fallito.", tone: "error" });
+      try {
+        const result = await uploadAdminImage(formData);
+        if (result.ok && result.data) {
+          setValue(imageField.name, result.data.url);
+          setToast({ message: "Immagine caricata.", tone: "success" });
+        } else {
+          setToast({ message: result.error ?? "Caricamento fallito.", tone: "error" });
+        }
+      } catch {
+        setToast({
+          message: "Caricamento non riuscito: riprova tra qualche istante.",
+          tone: "error",
+        });
+      } finally {
+        setUploading(false);
       }
     });
   }
@@ -226,7 +298,11 @@ export function CrudManager({
             className={common}
             required={field.required}
           >
-            <option value="">— nessuna —</option>
+            {field.required ? (
+              <option value="" disabled>Seleziona un valore…</option>
+            ) : (
+              <option value="">— nessuna —</option>
+            )}
             {(field.options ?? lookups[field.lookup ?? ""] ?? []).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -265,12 +341,23 @@ export function CrudManager({
           <span className="mt-2 block">
             <input
               type="file"
-              accept="image/*"
+              accept={IMAGE_ACCEPT}
               disabled={uploading || pending}
               onChange={(event) => handleUpload(event.target.files?.[0])}
               className="block text-xs text-cream-200/70 file:mr-2 file:rounded-md file:border-0 file:bg-gold/20 file:px-3 file:py-1 file:text-gold-light"
             />
+            <span className="mt-1 block text-[11px] text-cream-200/45">{IMAGE_UPLOAD_HINT}</span>
             {uploading && <span className="mt-1 block text-xs text-gold-light">Caricamento…</span>}
+            {typeof value === "string" && /^https?:\/\//i.test(value.trim()) && (
+              <span className="mt-2 block">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={value.trim()}
+                  alt={`Anteprima di ${field.label}`}
+                  className="h-20 w-20 rounded-lg border border-cream-300/20 bg-pine-950 object-cover"
+                />
+              </span>
+            )}
           </span>
         )}
       </label>
@@ -285,65 +372,145 @@ export function CrudManager({
           onChange={(event) => setSearch(event.target.value)}
           placeholder="Cerca…"
           aria-label="Cerca nella tabella"
-          className="w-full max-w-xs rounded-lg border border-cream-300/20 bg-pine-900/70 px-3 py-2 text-sm outline-none focus:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/60"
+          className="min-h-11 w-full max-w-xs rounded-lg border border-cream-300/20 bg-pine-900/70 px-3 py-2 text-sm outline-none focus:border-gold/60 focus-visible:ring-2 focus-visible:ring-gold/60"
         />
+        {search && (
+          <button
+            type="button"
+            aria-label="Cancella ricerca"
+            onClick={() => setSearch("")}
+            className="min-h-11 rounded-lg border border-cream-300/20 px-3 py-2 text-sm text-cream-100 hover:border-cream-300/50"
+          >
+            Cancella
+          </button>
+        )}
+        <p aria-live="polite" className="w-full text-xs text-cream-200/55">
+          {term
+            ? `${visibleRows.length} risultati su ${rows.length} elementi`
+            : `${rows.length} elementi`}
+        </p>
         <button
           type="button"
           onClick={openCreate}
-          className="ml-auto rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light"
+          className="ml-auto min-h-11 rounded-lg bg-gold px-4 py-2 text-sm font-semibold text-pine-950 hover:bg-gold-light"
         >
           + {createLabel}
         </button>
       </div>
 
-      {filteredRows.length === 0 ? (
+      {visibleRows.length === 0 ? (
         <EmptyState message="Nessun elemento trovato. Crea il primo elemento o modifica la ricerca." />
       ) : (
-        <div className="overflow-x-auto rounded-2xl border border-cream-300/15">
-          <table className="w-full min-w-[640px] text-left text-sm">
-            <thead className="bg-pine-900/70 text-[11px] uppercase tracking-wider text-cream-200/50">
-              <tr>
-                {resource.listFields.map((name) => (
-                  <th key={name} className="px-4 py-3 font-medium">
-                    {resource.fields.find((field) => field.name === name)?.label ?? name}
-                  </th>
-                ))}
-                <th className="px-4 py-3 text-right font-medium">Azioni</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-cream-300/10">
-              {filteredRows.map((row, index) => (
-                <tr key={String(row.id ?? index)} className="hover:bg-cream-50/[0.03]">
-                  {resource.listFields.map((name) => (
-                    <td key={name} className="px-4 py-3 align-top text-cream-100/85">
-                      {formatCell(
-                        resource.fields.find((field) => field.name === name),
-                        row[name],
-                        lookups
-                      )}
-                    </td>
-                  ))}
-                  <td className="whitespace-nowrap px-4 py-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() => openEdit(row)}
-                      className="rounded-md px-2 py-1 text-xs text-gold-light hover:bg-gold/10"
-                    >
-                      Modifica
-                    </button>
+        <>
+          {/* Su schermi stretti le righe diventano schede, senza scorrimento orizzontale. */}
+          <div className="space-y-3 sm:hidden">
+            {visibleRows.map((row, index) => (
+              <div
+                key={String(row.id ?? index)}
+                className="rounded-xl border border-cream-300/15 bg-cream-50/[0.03] p-4"
+              >
+                <p className="font-medium text-cream-50">{rowTitle(row)}</p>
+                <dl className="mt-3 space-y-1.5">
+                  {resource.listFields
+                    .filter((name) => name !== resource.titleField)
+                    .map((name) => (
+                      <div key={name} className="flex items-baseline justify-between gap-3 text-sm">
+                        <dt className="shrink-0 text-xs text-cream-200/55">{fieldLabel(name)}</dt>
+                        <dd className="break-words text-right text-cream-100/85">
+                          {formatCell(resource.fields.find((field) => field.name === name), row[name], lookups)}
+                        </dd>
+                      </div>
+                    ))}
+                </dl>
+                <div className="mt-3 flex gap-2 border-t border-cream-300/10 pt-3">
+                  <button
+                    type="button"
+                    onClick={() => openEdit(row)}
+                    className="min-h-11 rounded-md px-2 py-1 text-xs text-gold-light hover:bg-gold/10"
+                  >
+                    Modifica
+                  </button>
+                  {canDelete && (
                     <button
                       type="button"
                       onClick={() => setDeletingId(String(row.id))}
-                      className="rounded-md px-2 py-1 text-xs text-christmas-red-light hover:bg-christmas-red/10"
+                      className="min-h-11 rounded-md px-2 py-1 text-xs text-christmas-red-light hover:bg-christmas-red/10"
                     >
                       Elimina
                     </button>
-                  </td>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          <div className="hidden overflow-x-auto rounded-2xl border border-cream-300/15 sm:block">
+            <table className="w-full min-w-[640px] text-left text-sm">
+              <thead className="bg-pine-900/70 text-[11px] uppercase tracking-wider text-cream-200/50">
+                <tr>
+                  {resource.listFields.map((name) => (
+                    <th
+                      key={name}
+                      aria-sort={
+                        sort?.field === name
+                          ? sort.direction === "asc"
+                            ? "ascending"
+                            : "descending"
+                          : "none"
+                      }
+                      className="px-4 py-3 font-medium"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => toggleSort(name)}
+                        className="inline-flex items-center gap-1 rounded hover:text-gold-light"
+                      >
+                        {fieldLabel(name)}
+                        <span aria-hidden="true" className="text-[10px]">
+                          {sort?.field === name ? (sort.direction === "asc" ? "↑" : "↓") : "↕"}
+                        </span>
+                      </button>
+                    </th>
+                  ))}
+                  <th className="px-4 py-3 text-right font-medium">Azioni</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+              </thead>
+              <tbody className="divide-y divide-cream-300/10">
+                {visibleRows.map((row, index) => (
+                  <tr key={String(row.id ?? index)} className="hover:bg-cream-50/[0.03]">
+                    {resource.listFields.map((name) => (
+                      <td key={name} className="px-4 py-3 align-top text-cream-100/85">
+                        {formatCell(
+                          resource.fields.find((field) => field.name === name),
+                          row[name],
+                          lookups
+                        )}
+                      </td>
+                    ))}
+                    <td className="whitespace-nowrap px-4 py-3 text-right">
+                      <button
+                        type="button"
+                        onClick={() => openEdit(row)}
+                        className="min-h-11 rounded-md px-2 py-1 text-xs text-gold-light hover:bg-gold/10"
+                      >
+                        Modifica
+                      </button>
+                      {canDelete && (
+                        <button
+                          type="button"
+                          onClick={() => setDeletingId(String(row.id))}
+                          className="min-h-11 rounded-md px-2 py-1 text-xs text-christmas-red-light hover:bg-christmas-red/10"
+                        >
+                          Elimina
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
 
       <Modal
@@ -378,7 +545,7 @@ export function CrudManager({
         onCancel={() => setDeletingId(null)}
         onConfirm={handleDelete}
         title="Conferma eliminazione"
-        message="Questa operazione è irreversibile. Eliminare comunque l'elemento?"
+        message={deleteMessage}
       />
 
       {toast && (

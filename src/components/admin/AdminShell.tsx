@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
@@ -41,6 +41,9 @@ const NAV_GROUPS: { label: string; items: { href: string; label: string }[] }[] 
   },
 ];
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
 export function AdminShell({
   email,
   children,
@@ -50,6 +53,57 @@ export function AdminShell({
 }) {
   const pathname = usePathname();
   const [open, setOpen] = useState(false);
+  const asideRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    if (!open) return;
+
+    const drawer = asideRef.current;
+    const focusables = () =>
+      drawer
+        ? Array.from(
+            drawer.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+          ).filter((element) => element.offsetParent !== null)
+        : [];
+
+    focusables()[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setOpen(false);
+        return;
+      }
+      if (event.key !== "Tab") return;
+
+      const items = focusables();
+      if (items.length === 0) {
+        event.preventDefault();
+        return;
+      }
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    document.addEventListener("keydown", handleKeyDown);
+    const previousOverflow = document.body.style.overflow;
+    const menuButton = menuButtonRef.current;
+    document.body.style.overflow = "hidden";
+
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.body.style.overflow = previousOverflow;
+      menuButton?.focus();
+    };
+  }, [open]);
 
   return (
     <div className="min-h-screen bg-pine-950 text-cream-50">
@@ -58,18 +112,29 @@ export function AdminShell({
           Christmas Wonderland
         </Link>
         <button
+          ref={menuButtonRef}
           type="button"
           onClick={() => setOpen((value) => !value)}
-          aria-label="Apri navigazione"
+          aria-label={open ? "Chiudi navigazione" : "Apri navigazione"}
           aria-expanded={open}
-          className="rounded-lg border border-cream-300/20 px-3 py-1.5 text-sm"
+          className="min-h-11 rounded-lg border border-cream-300/20 px-3 py-1.5 text-sm"
         >
           ☰
         </button>
       </header>
 
+      {open && (
+        <button
+          type="button"
+          aria-label="Chiudi navigazione"
+          onClick={() => setOpen(false)}
+          className="fixed inset-0 z-[35] bg-night-900/70 backdrop-blur-sm lg:hidden"
+        />
+      )}
+
       <div className="mx-auto flex max-w-[1600px]">
         <aside
+          ref={asideRef}
           className={cn(
             "fixed inset-y-0 left-0 z-40 w-64 shrink-0 overflow-y-auto border-r border-cream-300/10 bg-pine-900 px-4 py-6 transition-transform lg:sticky lg:top-0 lg:h-screen lg:translate-x-0",
             open ? "translate-x-0" : "-translate-x-full"

@@ -21,6 +21,19 @@ function asRecord(error: unknown): Record<string, unknown> | null {
 }
 
 /**
+ * Codici Postgres/PostgREST ricorrenti: al client torna un messaggio breve in
+ * italiano, senza dettagli sullo schema o su chi ha generato l'errore.
+ * Il testo originale resta disponibile solo nel log qui sotto.
+ */
+const DB_ERROR_MESSAGES: Record<string, string> = {
+  "23502": "Campo obbligatorio mancante: controlla i dati inseriti.",
+  "23503": "Riferimento non valido: controlla i valori selezionati.",
+  "23505": "Esiste già un elemento con questi valori univoci.",
+  "22P02": "Valore non valido per il tipo di campo previsto.",
+  "42501": "Non hai il permesso per eseguire questa operazione.",
+};
+
+/**
  * `redirect()` di Next lancia un errore con digest `NEXT_REDIRECT`: va
  * ripropagato, altrimenti un catch generico lo trasforma in un messaggio di
  * errore e l'utente non viene mai reindirizzato.
@@ -61,5 +74,7 @@ export function reportServerError(context: string, error: unknown): string {
     message: rawMessage ? redact(rawMessage) : "valore senza messaggio",
   });
 
-  return rawMessage ? redact(rawMessage) : "Errore sconosciuto";
+  const friendly =
+    typeof code === "string" ? DB_ERROR_MESSAGES[code] : undefined;
+  return friendly ?? (rawMessage ? redact(rawMessage) : "Errore sconosciuto");
 }

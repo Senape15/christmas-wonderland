@@ -4,7 +4,11 @@ import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/auth";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { emptyFieldValue, getResource } from "@/lib/admin/resources";
+import {
+  emptyFieldValue,
+  getResource,
+  type ResourceDef,
+} from "@/lib/admin/resources";
 import { toUtcIso } from "@/lib/admin/datetime";
 import { reportServerError } from "@/lib/server-error";
 import { pickAllowedValues, validateAdminValues } from "@/lib/admin/validation";
@@ -21,18 +25,24 @@ export interface ActionResult<T = undefined> {
 
 function fail<T = undefined>(error: unknown): ActionResult<T> {
   // Gli errori Supabase/PostgREST sono oggetti semplici, non istanze di Error:
-  // l'helper li registra sul server e restituisce il messaggio reale.
+  // l'helper li registra sul server e restituisce un messaggio sicuro in italiano.
   return { ok: false, error: reportServerError("admin/actions", error) };
 }
 
 /** Violazioni vincoli frequenti nei form: messaggi azionabili in italiano. */
-function friendlyDbError(error: unknown): string | null {
+function friendlyDbError(error: unknown, resource: ResourceDef): string | null {
   const code = (error as { code?: unknown } | null)?.code;
   if (code === "23505") {
-    return "Esiste già un elemento con questi valori univoci (per i regali: stesso giorno e stesso luogo).";
+    // Solo i regali hanno il vincolo (giorno, luogo): negli altri casi il
+    // suggerimento specifico sarebbe fuorviante.
+    const giftHint =
+      resource.key === "physical_gifts"
+        ? " Per i regali fisici, controlla che non esista già un altro regalo lo stesso giorno nello stesso luogo."
+        : "";
+    return `Esiste già un elemento con questi valori univoci (${resource.label}).${giftHint}`;
   }
   if (code === "23503") {
-    return "Riferimento non valido: controlla i campi selezionati (luogo, giorno, utente).";
+    return `Riferimento non valido per ${resource.label}: controlla i valori selezionati nei campi collegati.`;
   }
   return null;
 }
@@ -79,10 +89,25 @@ export async function adminSave(
 
     const parsed = validateAdminValues(resource, values);
     if (!parsed.success) {
+      // I percorsi Zod sono i nomi delle colonne: all'utente mostriamo solo
+      // le etichette italiane dichiarate nella definizione della risorsa.
+      const labels = new Map(
+        resource.fields.map((field) => [field.name, field.label])
+      );
       return {
         ok: false,
         error: parsed.error.issues
-          .map((issue) => `${issue.path.join(".") || "valore"}: ${issue.message}`)
+          .map((issue) => {
+            if (issue.code === "unrecognized_keys") {
+              const keys = (issue as { keys?: string[] }).keys ?? [];
+              return keys.length > 0
+                ? `Campi non ammessi: ${keys.join(", ")}.`
+                : "Sono stati inviati campi non ammessi.";
+            }
+            const fieldName = String(issue.path[0] ?? "");
+            const label = labels.get(fieldName) ?? "valore";
+            return `${label}: ${issue.message}`;
+          })
           .join("; "),
       };
     }
@@ -131,7 +156,7 @@ export async function adminSave(
 
     if (error) {
       const base = fail(error);
-      return { ...base, error: friendlyDbError(error) ?? base.error };
+      return { ...base, error: friendlyDbError(error, resource) ?? base.error };
     }
 
     revalidate(resourceKey);

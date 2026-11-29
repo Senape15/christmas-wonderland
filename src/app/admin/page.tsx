@@ -35,12 +35,13 @@ export default async function AdminDashboardPage() {
         <StatCard label="Giorni sbloccati" value={stats.unlockedDays} tone="ice" hint="in base alla data reale" />
         <StatCard label="Aperture totali" value={stats.totalOpenings} tone="pine" hint=" registrate dagli utenti" />
         <StatCard label="Regali configurati" value={stats.giftsConfigured} hint={`${stats.giftsMissing} mancanti`} />
-        <StatCard label="Indizi inseriti" value={stats.cluesInserted} tone="ice" />
+        <StatCard label="Contenuti inseriti" value={stats.cluesInserted} tone="ice" />
         <StatCard label="Quiz disponibili" value={stats.quizzes} tone="red" />
         <StatCard label="Messaggi elfi" value={stats.elfMessages} />
         <StatCard label="Messaggi segreti" value={stats.secretMessages} />
         <StatCard label="Utenti registrati" value={stats.users} tone="pine" />
-        <StatCard label="Notifiche" value={stats.notifications} tone="red" />
+        <StatCard label="Notifiche programmate" value={stats.notifications} tone="red" />
+        <StatCard label="Password configurate" value={stats.passwords} tone="pine" />
       </div>
 
       <section className="rounded-2xl border border-gold/30 bg-gold/5 p-5">

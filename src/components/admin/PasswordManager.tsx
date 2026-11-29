@@ -7,7 +7,7 @@ import {
   setPhysicalPassword,
 } from "@/lib/admin/special-actions";
 import type { PasswordConfig } from "@/lib/services/admin";
-import { Toast } from "./ui";
+import { ConfirmDialog, Toast } from "./ui";
 
 interface PasswordContent {
   id: string;
@@ -26,6 +26,7 @@ export function PasswordManager({
   const [pending, startTransition] = useTransition();
   const [toast, setToast] = useState<{ message: string; tone: "success" | "error" } | null>(null);
   const [form, setForm] = useState<Record<string, Record<string, string | boolean>>>({});
+  const [removing, setRemoving] = useState<PasswordContent | null>(null);
 
   function field(id: string, config: PasswordConfig, name: string, fallback: string | boolean) {
     return form[id]?.[name] ?? fallback;
@@ -37,34 +38,42 @@ export function PasswordManager({
 
   function save(content: PasswordContent, config: PasswordConfig) {
     startTransition(async () => {
-      const maxAttemptsRaw = String(field(content.id, config, "maxAttempts", String(config.maxAttempts ?? "")));
-      const result = await setPhysicalPassword({
-        contentId: content.id,
-        password: String(field(content.id, config, "password", "")),
-        hint: String(field(content.id, config, "hint", config.hint)),
-        successMessage: String(field(content.id, config, "successMessage", config.successMessage)),
-        maxAttempts: maxAttemptsRaw === "" ? null : Number(maxAttemptsRaw),
-        isActive: Boolean(field(content.id, config, "isActive", config.isActive)),
-      });
-      setToast({
-        message: result.ok ? "Password salvata (solo hash lato server)." : (result.error ?? "Errore."),
-        tone: result.ok ? "success" : "error",
-      });
-      if (result.ok) {
-        setForm((current) => ({
-          ...current,
-          [content.id]: { ...(current[content.id] ?? {}), password: "" },
-        }));
-        router.refresh();
+      try {
+        const maxAttemptsRaw = String(field(content.id, config, "maxAttempts", String(config.maxAttempts ?? "")));
+        const result = await setPhysicalPassword({
+          contentId: content.id,
+          password: String(field(content.id, config, "password", "")),
+          hint: String(field(content.id, config, "hint", config.hint)),
+          successMessage: String(field(content.id, config, "successMessage", config.successMessage)),
+          maxAttempts: maxAttemptsRaw === "" ? null : Number(maxAttemptsRaw),
+          isActive: Boolean(field(content.id, config, "isActive", config.isActive)),
+        });
+        setToast({
+          message: result.ok ? "Password salvata (solo hash lato server)." : (result.error ?? "Errore."),
+          tone: result.ok ? "success" : "error",
+        });
+        if (result.ok) {
+          setForm((current) => ({
+            ...current,
+            [content.id]: { ...(current[content.id] ?? {}), password: "" },
+          }));
+          router.refresh();
+        }
+      } catch {
+        setToast({ message: "Salvataggio non riuscito: riprova.", tone: "error" });
       }
     });
   }
 
-  function remove(contentId: string) {
+  function remove(content: PasswordContent) {
     startTransition(async () => {
-      const result = await deletePhysicalPassword(contentId);
-      setToast({ message: result.ok ? "Password rimossa." : (result.error ?? "Errore."), tone: result.ok ? "success" : "error" });
-      if (result.ok) router.refresh();
+      try {
+        const result = await deletePhysicalPassword(content.id);
+        setToast({ message: result.ok ? "Password rimossa." : (result.error ?? "Errore."), tone: result.ok ? "success" : "error" });
+        if (result.ok) router.refresh();
+      } catch {
+        setToast({ message: "Rimozione non riuscita: riprova.", tone: "error" });
+      }
     });
   }
 
@@ -95,7 +104,7 @@ export function PasswordManager({
                 <button
                   type="button"
                   disabled={pending}
-                  onClick={() => remove(content.id)}
+                  onClick={() => setRemoving(content)}
                   className="rounded-md border border-christmas-red/40 px-3 py-1.5 text-xs text-christmas-red-light"
                 >
                   Rimuovi password
@@ -165,6 +174,23 @@ export function PasswordManager({
           </div>
         );
       })}
+      <ConfirmDialog
+        open={removing !== null}
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          const content = removing;
+          setRemoving(null);
+          if (content) remove(content);
+        }}
+        title="Conferma rimozione password"
+        message={
+          removing
+            ? `Rimuovere la password di «${removing.title}» (giorno ${removing.dayNumber})? Il contenuto sarà accessibile senza verifica.`
+            : "Rimuovere la password selezionata?"
+        }
+        confirmLabel="Rimuovi password"
+      />
+
       {toast && <Toast message={toast.message} tone={toast.tone} onClose={() => setToast(null)} />}
     </div>
   );

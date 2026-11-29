@@ -28,13 +28,21 @@ export function GodotVillage() {
   const requestBackRef = useRef<((value: boolean) => void) | null>(null);
   const [ready, setReady] = useState(false);
   const [inDistrict, setInDistrict] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    // Dopo 15 secondi senza `wonderland:ready` mostriamo uno stato d'errore
+    // permanente: il gioco non è pronto e il canvas da solo resterebbe vuoto.
+    const fallbackId = window.setTimeout(() => setFailed(true), 15000);
+
     function onMessage(e: MessageEvent) {
       if (e.origin !== window.location.origin) return;
       const data = e.data as { type?: string; day?: unknown; view?: unknown };
       if (data?.type === "wonderland:ready") {
+        window.clearTimeout(fallbackId);
         setReady(true);
+        setFailed(false);
         return;
       }
       if (data?.type === "wonderland:view") {
@@ -48,13 +56,11 @@ export function GodotVillage() {
       }
     }
     window.addEventListener("message", onMessage);
-    // Se Godot non segnala la partenza, il loader non deve restare per sempre.
-    const fallback = window.setTimeout(() => setReady(true), 15000);
     return () => {
       window.removeEventListener("message", onMessage);
-      window.clearTimeout(fallback);
+      window.clearTimeout(fallbackId);
     };
-  }, [router]);
+  }, [router, reloadKey]);
 
   useEffect(() => {
     const iframe = iframeRef.current;
@@ -131,7 +137,14 @@ export function GodotVillage() {
       detach?.();
       requestBackRef.current = null;
     };
-  }, []);
+  }, [reloadKey]);
+
+  const handleRetry = () => {
+    setFailed(false);
+    setReady(false);
+    setInDistrict(false);
+    setReloadKey((value) => value + 1);
+  };
 
   return (
     <div
@@ -147,16 +160,43 @@ export function GodotVillage() {
         }}
       >
         <iframe
+          key={reloadKey}
           ref={iframeRef}
-          src="/village/index.html"
+          src={
+            reloadKey === 0
+              ? "/village/index.html"
+              : `/village/index.html?r=${reloadKey}`
+          }
           title="Villaggio di Natale"
           className="h-full w-full border-0"
           allow="fullscreen"
         />
       </div>
 
+      {/* Il gioco non ha segnalato la partenza: stato d'errore permanente con
+          possibilità di riavviare il villaggio senza ricaricare tutta l'app. */}
+      {failed && !ready && (
+        <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-pine-950 px-8 text-center">
+          <NavIcon name="tree" className="h-8 w-8 text-gold-light" />
+          <p className="mt-4 font-display text-lg font-bold text-cream-50">
+            Il villaggio non è disponibile
+          </p>
+          <p className="mt-2 max-w-sm text-sm leading-relaxed text-cream-300/70">
+            Non siamo riusciti a caricare il villaggio. Controlla la connessione
+            e riprova.
+          </p>
+          <button
+            type="button"
+            onClick={handleRetry}
+            className="mt-5 inline-flex min-h-11 items-center rounded-full border border-gold/50 bg-gold/15 px-5 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            Riprova
+          </button>
+        </div>
+      )}
+
       {/* Loader: copre il canvas finché Godot non ha i dati del villaggio. */}
-      {!ready && (
+      {!ready && !failed && (
         <div className="absolute inset-0 z-40 flex flex-col items-center justify-center bg-pine-950 px-8 text-center">
           <div className="relative grid h-16 w-16 place-items-center">
             <div className="absolute inset-0 animate-spin rounded-full border-2 border-gold/20 border-t-gold" />
