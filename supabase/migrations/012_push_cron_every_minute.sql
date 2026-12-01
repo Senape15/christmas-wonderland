@@ -21,9 +21,10 @@
 -- solo da postgres/service_role, mai da un client autenticato.
 -- ============================================================
 
-create schema if not exists extensions;
-create extension if not exists pg_cron with schema extensions;
-create extension if not exists pg_net with schema extensions;
+-- Supabase crea gli schemi `cron` e `net`: usare quei nomi, non qualificare
+-- con `extensions.` (verrebbe letto come riferimento cross-database).
+create extension if not exists pg_cron;
+create extension if not exists pg_net;
 
 create table if not exists public.push_cron_config (
   id boolean primary key default true check (id),
@@ -60,15 +61,15 @@ begin
   end if;
 
   begin
-    perform extensions.cron.unschedule('wonderland-push-cycle');
+    perform cron.unschedule('wonderland-push-cycle');
   exception when others then null;
   end;
 
-  perform extensions.cron.schedule(
+  perform cron.schedule(
     'wonderland-push-cycle',
     '* * * * *',
     $cron$
-      select extensions.net.http_post(
+      select net.http_post(
         url := (select app_url from public.push_cron_config where id) || '/api/push/cron',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
@@ -80,5 +81,5 @@ begin
   );
 end $$;
 
--- Verifica: select jobid, schedule, active from extensions.cron.job;
--- Rimozione: select extensions.cron.unschedule('wonderland-push-cycle');
+-- Verifica: select jobid, schedule, active from cron.job;
+-- Rimozione: select cron.unschedule('wonderland-push-cycle');
