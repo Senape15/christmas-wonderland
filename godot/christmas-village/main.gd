@@ -468,13 +468,26 @@ func _hide_loader() -> void:
 		# Il messaggio deve andare alla pagina padre, non all'iframe stessa.
 		JavaScriptBridge.eval("window.parent.postMessage({type:'wonderland:ready'}, window.location.origin)")
 
-## La pagina imposta un flag sul window dell'iframe: lo leggiamo a ogni frame.
+## La pagina imposta flag sul window dell'iframe: li leggiamo a ogni frame.
 func _check_js_back() -> void:
 	if not OS.has_feature("web"):
 		return
 	if bool(JavaScriptBridge.eval("window.__wonderlandBack === true")):
 		JavaScriptBridge.eval("window.__wonderlandBack = false")
 		_back_to_village()
+	# Ritorno diretto al dialogo dopo aver scelto la risposta nel calendario.
+	var requested := int(JavaScriptBridge.eval("window.__wonderlandOpenDay || 0"))
+	if requested > 0:
+		JavaScriptBridge.eval("window.__wonderlandOpenDay = 0")
+		_open_day_from_parent(requested)
+
+func _open_day_from_parent(day: int) -> void:
+	if place != null and place.visible:
+		return
+	for h in houses:
+		if h.id == day and str(h.status) != "locked":
+			_enter_place(h.data)
+			return
 
 func _post_view(view_name: String) -> void:
 	if OS.has_feature("web"):

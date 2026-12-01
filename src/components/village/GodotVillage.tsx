@@ -62,6 +62,21 @@ export function GodotVillage() {
     };
   }, [router, reloadKey]);
 
+  // Ritorno diretto al dialogo: il calendario porta a /dashboard?dialogo=N.
+  // Appena Godot segnala di essere pronto gli chiediamo di aprire quel luogo,
+  // così l'abitante dice subito la battuta di ringraziamento con il pacco.
+  useEffect(() => {
+    if (!ready) return;
+    const day = Number(new URLSearchParams(window.location.search).get("dialogo"));
+    if (!Number.isInteger(day) || day < 1 || day > 24) return;
+    const win = iframeRef.current?.contentWindow as
+      | (Window & { __wonderlandOpenDay?: number })
+      | null;
+    if (!win) return;
+    win.__wonderlandOpenDay = day;
+    window.history.replaceState({}, "", "/dashboard");
+  }, [ready]);
+
   useEffect(() => {
     const iframe = iframeRef.current;
     if (!iframe) return;

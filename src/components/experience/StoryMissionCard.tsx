@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { submitStoryMissionChoiceAction } from "@/lib/experience-actions";
 import type { StoryMissionView } from "@/types/experience";
 
@@ -11,6 +12,7 @@ export function StoryMissionCard({
   mission: StoryMissionView;
   onCompleted: () => void;
 }) {
+  const router = useRouter();
   const [selected, setSelected] = useState(mission.selectedChoiceId ?? "");
   const [response, setResponse] = useState(mission.response);
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +74,13 @@ export function StoryMissionCard({
             La risposta di {citizenName}
           </p>
           <p className="text-sm leading-relaxed text-cream-100">{response}</p>
-          <p className="text-xs text-gold-light">Missione completata · torna da {citizenName} nel villaggio</p>
+          <button
+            type="button"
+            onClick={() => router.push(`/dashboard?dialogo=${mission.dayNumber}`)}
+            className="inline-flex min-h-11 items-center rounded-full border border-gold/60 bg-gold/15 px-5 py-2 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+          >
+            Torna da {citizenName}
+          </button>
         </div>
       ) : showChoices ? (
         <div className="space-y-2">
