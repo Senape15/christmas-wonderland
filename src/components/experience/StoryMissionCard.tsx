@@ -44,7 +44,7 @@ export function StoryMissionCard({
       </div>
       {response ? (
         <div role="status" className="rounded-lg border border-gold/40 bg-gold/10 p-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gold-light">La risposta dell'abitante</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-gold-light">La risposta dell&apos;abitante</p>
           <p className="mt-1 text-sm leading-relaxed text-cream-100">{response}</p>
           <p className="mt-2 text-xs text-gold-light">Missione completata</p>
         </div>
