@@ -29,12 +29,6 @@ import {
   gateFinalBoxMessage,
 } from "@/lib/experience/final-box";
 import {
-  findCorrectAnswerText,
-  toPublicQuiz,
-  type QuizAnswerRow,
-  type QuizRow,
-} from "@/lib/experience/quiz";
-import {
   createDateContext,
   isDayUnlocked,
   type DateContext,
@@ -49,7 +43,6 @@ import type {
   DayGift,
   DayMemorySphere,
   DayMessage,
-  DayQuiz,
   DaySymbol,
   ExperienceData,
   FinalBoxView,
@@ -530,7 +523,6 @@ export async function loadDayExperience(
     giftRows,
     messageRows,
     secretRows,
-    quizRows,
     sphereRows,
   ] = await Promise.all([
     contentIds.length > 0
@@ -568,11 +560,6 @@ export async function loadDayExperience(
       .select("content, is_active, scheduled_for")
       .eq("user_id", user.id)
       .eq("day_number", dayNumber),
-    client
-      .from("quizzes")
-      .select("id, day_number, question, hint, points, is_required, is_active, unlock_conditions")
-      .eq("day_number", dayNumber)
-      .eq("is_active", true),
     client
       .from("memory_spheres")
       .select("id, title, note, photo_url, day_number, is_unlocked, activation_conditions")
@@ -682,57 +669,6 @@ export async function loadDayExperience(
     imageUrl: row.image_url ? String(row.image_url) : null,
     symbols: symbolsByGift.get(String(row.id)) ?? [],
   }));
-
-  const quizIds = (quizRows.data ?? []).map((row) => String(row.id));
-  const [answerRows, quizAttempts] = await Promise.all([
-    quizIds.length > 0
-      ? admin
-          .from("quiz_answers")
-          .select("id, quiz_id, answer_text, is_correct, hint, sort_order, is_active")
-          .in("quiz_id", quizIds)
-      : Promise.resolve({ data: [], error: null }),
-    quizIds.length > 0
-      ? client
-          .from("user_quiz_attempts")
-          .select("quiz_id, selected_answer_id, is_correct")
-          .eq("user_id", user.id)
-          .in("quiz_id", quizIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  const answersByQuiz = new Map<string, QuizAnswerRow[]>();
-  for (const row of (answerRows.data ?? []) as QuizAnswerRow[]) {
-    const list = answersByQuiz.get(row.quiz_id) ?? [];
-    list.push(row);
-    answersByQuiz.set(row.quiz_id, list);
-  }
-
-  const correctAnswers = new Set(
-    (quizAttempts.data ?? [])
-      .filter((row) => row.is_correct)
-      .map((row) => String(row.quiz_id))
-  );
-
-  let hiddenQuizzes = 0;
-  const quizzes: DayQuiz[] = [];
-  for (const row of quizRows.data ?? []) {
-    const quiz = row as unknown as QuizRow;
-    if (!evaluateConditions(row.unlock_conditions, conditionState).met) {
-      hiddenQuizzes += 1;
-      continue;
-    }
-
-    const answers = answersByQuiz.get(String(row.id)) ?? [];
-    const completed = correctAnswers.has(String(row.id));
-    quizzes.push(
-      toPublicQuiz(
-        quiz,
-        answers,
-        completed,
-        completed ? findCorrectAnswerText(answers) : null
-      )
-    );
-  }
 
   const spheres: DayMemorySphere[] = (sphereRows.data ?? [])
     .filter(
