@@ -7,11 +7,9 @@ import type { StoryMissionView } from "@/types/experience";
 export function StoryMissionCard({
   mission,
   onCompleted,
-  onGiftReady,
 }: {
   mission: StoryMissionView;
   onCompleted: () => void;
-  onGiftReady: () => void;
 }) {
   const [selected, setSelected] = useState(mission.selectedChoiceId ?? "");
   const [response, setResponse] = useState(mission.response);
@@ -19,8 +17,6 @@ export function StoryMissionCard({
   const [pending, startTransition] = useTransition();
   // Il problema si legge prima: le opzioni compaiono solo dopo «Aiuta…».
   const [showChoices, setShowChoices] = useState(false);
-  // Dopo la scelta si torna dall'abitante, che invita ad aprire il regalo.
-  const [returnedToCitizen, setReturnedToCitizen] = useState(false);
 
   const [rawName, ...roleParts] = mission.citizen.split(",");
   const name = rawName.trim();
@@ -41,11 +37,6 @@ export function StoryMissionCard({
       setResponse(result.response);
       onCompleted();
     });
-  }
-
-  function returnToCitizen() {
-    setReturnedToCitizen(true);
-    onGiftReady();
   }
 
   return (
@@ -76,28 +67,12 @@ export function StoryMissionCard({
       </div>
 
       {response ? (
-        <div role="status" className="space-y-3 rounded-lg border border-gold/40 bg-gold/10 p-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-gold-light">
-              La risposta di {citizenName}
-            </p>
-            <p className="mt-1 text-sm leading-relaxed text-cream-100">{response}</p>
-            <p className="mt-2 text-xs text-gold-light">Missione completata</p>
-          </div>
-          {returnedToCitizen ? (
-            <p className="rounded-lg border border-cream-300/20 bg-pine-900/60 p-3 text-sm italic leading-relaxed text-cream-100">
-              «{citizenName}: {isGroup ? "Grazie a tutti! " : ""}Ottimo lavoro!
-              Ora apri il pacco.»
-            </p>
-          ) : (
-            <button
-              type="button"
-              onClick={returnToCitizen}
-              className="inline-flex min-h-11 items-center rounded-full border border-gold/60 bg-gold/15 px-4 py-2 text-sm font-semibold text-gold-light transition-colors hover:bg-gold/25 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold"
-            >
-              Torna da {citizenName}
-            </button>
-          )}
+        <div role="status" className="space-y-2 rounded-lg border border-gold/40 bg-gold/10 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-gold-light">
+            La risposta di {citizenName}
+          </p>
+          <p className="text-sm leading-relaxed text-cream-100">{response}</p>
+          <p className="text-xs text-gold-light">Missione completata · torna da {citizenName} nel villaggio</p>
         </div>
       ) : showChoices ? (
         <div className="space-y-2">

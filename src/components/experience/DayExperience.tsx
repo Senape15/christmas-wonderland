@@ -55,12 +55,10 @@ export function DayExperience({
   const [revealed, setRevealed] = useState(
     experience.isReplay || Boolean(reducedMotion)
   );
-  // I regali restano coperti finché l'abitante non conferma la scelta:
-  // prima si legge il problema (passo 2), poi si torna dal personaggio (passo 3).
+  // I regali restano coperti finché la missione del giorno non è completata:
+  // il numero del pacco lo dice l'abitante nel dialogo del villaggio.
   const mission = experience.storyMission;
-  const [giftsVisible, setGiftsVisible] = useState(
-    !mission || mission.completed
-  );
+  const giftsVisible = !mission || mission.completed;
 
   useEffect(() => {
     if (revealed) return;
@@ -398,43 +396,7 @@ export function DayExperience({
                 <StoryMissionCard
                   mission={mission}
                   onCompleted={onRefresh}
-                  onGiftReady={() => setGiftsVisible(true)}
                 />
-              )}
-
-              {experience.memorySpheres.length > 0 && (
-                <section aria-labelledby={`${titleId}-ricordi`} className="space-y-3">
-                  <h3
-                    id={`${titleId}-ricordi`}
-                    className="text-sm font-semibold uppercase tracking-wider text-gold-light"
-                  >
-                    Sfera dei ricordi
-                  </h3>
-                  {experience.memorySpheres.map((sphere) => (
-                    <article
-                      key={sphere.id}
-                      className="rounded-xl border border-ice-300/25 bg-ice-900/20 p-4"
-                    >
-                      <h4 className="text-sm font-semibold text-cream-50">
-                        {sphere.title}
-                      </h4>
-                      {sphere.photoUrl && (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img
-                          src={sphere.photoUrl}
-                          alt={sphere.title}
-                          loading="lazy"
-                          className="mt-2 max-h-64 w-full rounded-lg object-cover"
-                        />
-                      )}
-                      {sphere.note && (
-                        <p className="mt-2 text-sm leading-relaxed text-cream-100/85">
-                          {sphere.note}
-                        </p>
-                      )}
-                    </article>
-                  ))}
-                </section>
               )}
 
               {experience.finalBox && (
@@ -451,7 +413,6 @@ export function DayExperience({
               {experience.contents.length === 0 &&
                 !experience.storyMission &&
                 experience.gifts.length === 0 &&
-                experience.memorySpheres.length === 0 &&
                 experience.hiddenContents === 0 &&
                 experience.hiddenQuizzes === 0 &&
                 !experience.finalBox && (

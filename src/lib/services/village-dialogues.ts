@@ -20,9 +20,10 @@ import type {
  * Prima di aiutare il cittadino:
  *   1. il cittadino racconta il suo problema;
  *   2. Nico lo rassicura e indica cosa fare.
- * Dopo aver scelto la soluzione (missione completata):
+ * Dopo aver scelto la soluzione (missione completata), tornando al luogo:
  *   1. il cittadino ringrazia (risposta alla scelta fatta);
- *   2. Nico dice quale pacco aprire.
+ *   2. è sempre il cittadino a dire quale pacco aprire, con il nome letto
+ *      dal database (admin › Regali fisici). Nico non annuncia il regalo.
  *
  * Sicurezza: il payload del villaggio ha già tolto `dayNumber` ai luoghi dei
  * giorni futuri, quindi nessun testo di giorni non sbloccati lascia il server.
@@ -75,8 +76,8 @@ export async function getVillageDialogues(
 
     const lines: VillageDialogueLine[] = choice
       ? [
-          ["npc", choice.response],
-          ["nico", openGiftLine(giftsByDay.get(day) ?? [])],
+          [speaker, choice.response],
+          [speaker, giftThanksLine(giftsByDay.get(day) ?? [])],
         ]
       : [
           [speaker, mission.dialogue],
@@ -89,14 +90,24 @@ export async function getVillageDialogues(
   return dialogues;
 }
 
-/** «Ora apri il Pacco 17.» — il nome arriva dal database (admin › Regali fisici). */
-export function openGiftLine(names: readonly string[]): string {
-  if (names.length === 0) return "Ottimo lavoro! Ora puoi aprire la sorpresa di oggi.";
+/**
+ * «Grazie dell'aiuto, questo è per te: apri il pacco 17.»
+ * Il numero arriva dal nome del regalo configurato nell'admin.
+ */
+export function giftThanksLine(names: readonly string[]): string {
+  const intro = "Grazie dell'aiuto, questo è per te: ";
+  if (names.length === 0) return `${intro}la tua sorpresa è arrivata.`;
+
+  const numbers = names.map((name) => name.match(/\d+/)?.[0]);
+  if (numbers.every((number): number is string => Boolean(number))) {
+    if (numbers.length === 1) return `${intro}apri il pacco ${numbers[0]}.`;
+    return `${intro}apri i pacchi ${numbers.slice(0, -1).join(", ")} e ${numbers[numbers.length - 1]}.`;
+  }
   const list =
     names.length === 1
       ? names[0]
       : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
-  return `Ottimo lavoro! Ora apri: ${list}.`;
+  return `${intro}apri ${list}.`;
 }
 
 /**

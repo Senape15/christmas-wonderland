@@ -4,7 +4,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/supabase/server", () => ({ createClient: vi.fn() }));
 
 import { createClient } from "@/lib/supabase/server";
-import { getVillageDialogues, getVillageSpeakers, openGiftLine } from "./village-dialogues";
+import { getVillageDialogues, getVillageSpeakers, giftThanksLine } from "./village-dialogues";
 import { getStoryMission } from "@/lib/story/missions";
 import type { CurrentUser } from "@/lib/auth";
 import type { HotspotKind, VillageData } from "@/types/village";
@@ -81,7 +81,7 @@ describe("frasi del villaggio dalla storia", () => {
     ]);
   });
 
-  it("dopo la scelta: il cittadino risponde e Nico dice quale pacco aprire", async () => {
+  it("dopo la scelta: è il cittadino a ringraziare e a dire il numero del pacco", async () => {
     completions = [{ day_number: 1, choice_id: "1b" }];
     const dialogues = await getVillageDialogues(user, village);
 
@@ -89,16 +89,19 @@ describe("frasi del villaggio dalla storia", () => {
       "npc",
       expect.stringContaining("Insieme faremo prima"),
     ]);
-    expect(dialogues.tree?.[1]).toEqual(["nico", "Ottimo lavoro! Ora apri: Pacco 17."]);
+    expect(dialogues.tree?.[1]).toEqual([
+      "npc",
+      "Grazie dell'aiuto, questo è per te: apri il pacco 17.",
+    ]);
   });
 
-  it("senza regalo configurato usa una frase generica", async () => {
+  it("senza regalo configurato usa una frase generica detta dal cittadino", async () => {
     completions = [{ day_number: 1, choice_id: "1a" }];
     gifts = [];
     const dialogues = await getVillageDialogues(user, village);
     expect(dialogues.tree?.[1]).toEqual([
-      "nico",
-      "Ottimo lavoro! Ora puoi aprire la sorpresa di oggi.",
+      "npc",
+      "Grazie dell'aiuto, questo è per te: la tua sorpresa è arrivata.",
     ]);
   });
 
@@ -123,10 +126,20 @@ describe("frasi del villaggio dalla storia", () => {
   });
 });
 
-describe("openGiftLine", () => {
+describe("giftThanksLine", () => {
+  it("dice il numero del pacco configurato nell'admin", () => {
+    expect(giftThanksLine(["Pacco 17"])).toBe(
+      "Grazie dell'aiuto, questo è per te: apri il pacco 17."
+    );
+  });
+
   it("elenca più pacchi con la congiunzione", () => {
-    expect(openGiftLine(["Pacco 3", "Pacco 9"])).toBe("Ottimo lavoro! Ora apri: Pacco 3 e Pacco 9.");
-    expect(openGiftLine(["A", "B", "C"])).toBe("Ottimo lavoro! Ora apri: A, B e C.");
+    expect(giftThanksLine(["Pacco 3", "Pacco 9"])).toBe(
+      "Grazie dell'aiuto, questo è per te: apri i pacchi 3 e 9."
+    );
+    expect(giftThanksLine(["A", "B", "C"])).toBe(
+      "Grazie dell'aiuto, questo è per te: apri A, B e C."
+    );
   });
 });
 
