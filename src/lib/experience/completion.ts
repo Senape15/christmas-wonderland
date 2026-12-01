@@ -7,7 +7,7 @@ import { evaluateConditions, type ConditionState } from "./conditions";
  * Un giorno è COMPLETATO quando:
  *  - è stato aperto dall'utente; e
  *  - tutte le attività obbligatorie configurate sono concluse:
- *      * quiz attivi con `is_required = true`;
+ *      * missione narrativa del giorno;
  *      * contenuti attivi con password obbligatoria e password attiva.
  *
  * I quiz facoltativi non bloccano il completamento. I premi non vengono mai
@@ -169,6 +169,9 @@ export interface ProgressInput {
   finalBoxCompleted: boolean;
   /** Se presente, i contenuti/simboli con condizioni non soddisfatte non contano. */
   conditionState?: ConditionState;
+  /** Missioni narrative previste e missioni completate dall'utente. */
+  missionDays?: readonly number[];
+  completedMissionDays?: ReadonlySet<number>;
 }
 
 /**
@@ -245,6 +248,9 @@ export function summarizeProgress(input: ProgressInput): UserProgress {
       symbol.day_number !== null && openedDays.has(symbol.day_number)
   ).length;
 
+  const missionDays = (input.missionDays ?? []).filter((day) => unlockedDays.has(day));
+  const missionsCompleted = missionDays.filter((day) => input.completedMissionDays?.has(day)).length;
+
   const daysOpened = openedDays.size;
   const daysCompleted = input.days.filter((day) => day.isCompleted).length;
   const visibleSpheres = input.spheres.filter(
@@ -256,7 +262,7 @@ export function summarizeProgress(input: ProgressInput): UserProgress {
   ).length;
 
   const surprisesUnlocked =
-    passwordsFound + quizzesCompleted.length + (input.finalBoxCompleted ? 1 : 0);
+    passwordsFound + missionsCompleted + (input.finalBoxCompleted ? 1 : 0);
 
   return {
     daysOpened,
@@ -264,6 +270,8 @@ export function summarizeProgress(input: ProgressInput): UserProgress {
     totalDays: 24,
     quizzesCompleted: quizzesCompleted.length,
     quizzesTotal: quizzes.length,
+    missionsCompleted,
+    missionsTotal: missionDays.length,
     pointsEarned,
     pointsAvailable,
     passwordsFound,
