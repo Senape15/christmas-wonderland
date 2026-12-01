@@ -825,8 +825,27 @@ export async function loadDayExperience(
       contents,
       hiddenContents,
       gifts,
-      quizzes,
-      hiddenQuizzes,
+      quizzes: [],
+      hiddenQuizzes: 0,
+      storyMission: (() => {
+        const mission = getStoryMission(dayNumber);
+        if (!mission) return null;
+        const selectedChoiceId = snapshot.missionChoices.get(dayNumber) ?? null;
+        const selectedChoice = selectedChoiceId
+          ? getStoryMissionChoice(dayNumber, selectedChoiceId)
+          : null;
+        return {
+          dayNumber,
+          title: mission.title,
+          citizen: mission.citizen,
+          dialogue: mission.dialogue,
+          problem: mission.problem,
+          choices: mission.choices.map(({ id, label }) => ({ id, label })),
+          completed: Boolean(selectedChoice),
+          selectedChoiceId,
+          response: selectedChoice?.response ?? null,
+        };
+      })(),
       memorySpheres: spheres,
       finalBox,
       openedAt,
