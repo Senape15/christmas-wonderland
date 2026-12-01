@@ -11,7 +11,7 @@
  * cancella le cache con versione diversa in fase di activate.
  */
 
-const CACHE_VERSION = "cw-v3";
+const CACHE_VERSION = "cw-v4";
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 /** In sviluppo gli asset cambiano a ogni HMR: niente cache statica. */
 const IS_DEV = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(self.location.hostname);
@@ -128,6 +128,18 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(
       (async () => {
         const cache = await caches.open(STATIC_CACHE);
+        // index.html e index.pck hanno sempre lo stesso nome: con la cache
+        // first resterebbero vecchi per sempre dopo un nuovo export. La rete
+        // ha la priorità; la copia memorizzata serve solo se siamo offline.
+        if (url.pathname.startsWith("/village/")) {
+          try {
+            const response = await fetch(request);
+            if (response.ok) await cache.put(request, response.clone());
+            return response;
+          } catch {
+            return (await cache.match(request)) || Response.error();
+          }
+        }
         const cached = await cache.match(request);
         if (cached) return cached;
         try {

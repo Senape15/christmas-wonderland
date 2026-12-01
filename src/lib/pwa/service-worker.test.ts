@@ -37,7 +37,7 @@ describe("Service Worker", () => {
   });
 
   it("memorizza solo asset statici e versiona la cache", () => {
-    expect(sw).toContain('const CACHE_VERSION = "cw-v3"');
+    expect(sw).toContain('const CACHE_VERSION = "cw-v4"');
     expect(sw).toContain("STATIC_CACHE");
     expect(sw).toContain('url.pathname.startsWith("/_next/static/")');
     expect(sw).toContain('url.pathname.startsWith("/village/")');
@@ -45,6 +45,14 @@ describe("Service Worker", () => {
     // Nessun pattern generico per estensione: una futura immagine privata
     // servita da /api o da una route utente non deve finire in cache.
     expect(sw).not.toMatch(/\\\.\(\?:css\|js\|woff/);
+  });
+
+  it("rivalida sempre il villaggio: il nome di index.pck non cambia tra export", () => {
+    expect(sw).toContain('if (url.pathname.startsWith("/village/"))');
+    const branch = sw.slice(sw.indexOf('if (url.pathname.startsWith("/village/"))'));
+    expect(branch.indexOf("await fetch(request)")).toBeLessThan(
+      branch.indexOf("await cache.match(request)")
+    );
   });
 
   it("riceve le push e apre l'app dalla notifica", () => {
