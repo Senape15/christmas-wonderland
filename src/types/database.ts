@@ -978,6 +978,26 @@ export interface Database {
           updated_at?: string;
         };
       };
+      user_story_mission_completions: {
+        Row: {
+          id: string;
+          user_id: string;
+          day_number: number;
+          choice_id: string;
+          completed_at: string;
+        };
+        Insert: {
+          id?: string;
+          user_id: string;
+          day_number: number;
+          choice_id: string;
+          completed_at?: string;
+        };
+        Update: {
+          choice_id?: string;
+          completed_at?: string;
+        };
+      };
       memory_entries: {
         Row: {
           id: string;
