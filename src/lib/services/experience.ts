@@ -273,12 +273,7 @@ export async function getExperienceData(
   ]);
 
   const requirements = buildDayRequirements(
-    config.quizzes.map((quiz) => ({
-      id: quiz.id,
-      day_number: quiz.day_number,
-      is_active: quiz.is_active,
-      is_required: Boolean(quiz.is_required),
-    })),
+    [],
     config.contents
       .filter(
         (content) =>
