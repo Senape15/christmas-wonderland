@@ -22,12 +22,22 @@ export interface TodayContext {
   dateString: string;
 }
 
+/** Testi/admin di un giorno: sovrascrivono i default del codice. */
+export interface DailyOverride {
+  title: string;
+  body: string;
+  reminderBody: string;
+  isActive: boolean;
+}
+
 export interface AutomaticInput {
   now: Date;
   today: TodayContext;
   subscriptions: AutomaticSubscription[];
   preferencesByUser: ReadonlyMap<string, NotificationPreferences>;
   openedDaysByUser: ReadonlyMap<string, ReadonlySet<number>>;
+  /** Opzionale: righe configurate dall'admin, una per giorno. */
+  dailyOverrides?: ReadonlyMap<number, DailyOverride>;
 }
 
 export interface GeneratedJob {
@@ -45,6 +55,12 @@ export function buildAutomaticJobs(input: AutomaticInput): GeneratedJob[] {
   const { now, today, subscriptions } = input;
   if (!today.dayNumber || !today.unlocked) return [];
 
+  const override = input.dailyOverrides?.get(today.dayNumber);
+  if (override && !override.isActive) return [];
+
+  const dailyTitle = override?.title || DAILY_TITLE;
+  const dailyBody = override?.body || DAILY_BODY;
+  const reminderBody = override?.reminderBody || REMINDER_BODY;
   const jobs: GeneratedJob[] = [];
   const url = `/dashboard?giorno=${today.dayNumber}`;
 
@@ -57,8 +73,8 @@ export function buildAutomaticJobs(input: AutomaticInput): GeneratedJob[] {
         subscriptionId: subscription.id,
         userId: subscription.userId,
         kind: "daily",
-        title: DAILY_TITLE,
-        body: DAILY_BODY,
+        title: dailyTitle,
+        body: dailyBody,
         url,
         tag: `daily-${today.dateString}`,
         dedupeKey: `daily:${today.dateString}:${subscription.id}`,
@@ -73,8 +89,8 @@ export function buildAutomaticJobs(input: AutomaticInput): GeneratedJob[] {
         subscriptionId: subscription.id,
         userId: subscription.userId,
         kind: "reminder",
-        title: DAILY_TITLE,
-        body: REMINDER_BODY,
+        title: dailyTitle,
+        body: reminderBody,
         url,
         tag: `reminder-${today.dateString}`,
         dedupeKey: `reminder:${today.dateString}:${subscription.id}`,

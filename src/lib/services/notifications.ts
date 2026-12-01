@@ -4,14 +4,29 @@ import { requireAdmin } from "@/lib/auth";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { isPushConfigured } from "@/lib/push/config";
+import { DAILY_BODY, DAILY_TITLE, REMINDER_BODY } from "@/lib/push/messages";
 import { describeDevice, maskEndpoint, normalizePreferences } from "@/lib/push/rules";
 import { detectPushCapabilities } from "./capabilities";
 import type {
+  DailyNotificationConfigView,
   NotificationDeliveryView,
   NotificationOverview,
   NotificationOpsSnapshot,
   PushSubscriptionView,
 } from "@/types/notifications";
+
+/** I 24 giorni con i testi predefiniti, usati finché l'admin non li modifica. */
+function defaultDailyConfigs(): DailyNotificationConfigView[] {
+  return Array.from({ length: 24 }, (_, index) => ({
+    dayNumber: index + 1,
+    title: DAILY_TITLE,
+    body: DAILY_BODY,
+    reminderBody: REMINDER_BODY,
+    isActive: true,
+    customized: false,
+    updatedAt: null,
+  }));
+}
 
 /**
  * Letture della Fase 7.
@@ -96,6 +111,8 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
     return {
       pushConfigured,
       migrationReady: false,
+      dailyConfigReady: false,
+      dailyConfigs: defaultDailyConfigs(),
       activeSubscriptions: 0,
       activeUsers: 0,
       scheduled: [],
@@ -106,7 +123,7 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
 
   const supabase = await createAdminClient();
 
-  const [subscriptions, users, scheduled, deliveries] = await Promise.all([
+  const [subscriptions, users, scheduled, deliveries, dailyRows] = await Promise.all([
     supabase
       .from("notification_subscriptions")
       .select("*", { count: "exact", head: true })
@@ -122,6 +139,8 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
       .select("id, notification_id, user_id, kind, title, status, attempts, error, created_at")
       .order("created_at", { ascending: false })
       .limit(30),
+    // Migration 014 può non essere applicata: in quel caso si usano i default.
+    supabase.from("daily_notification_configs").select("*").order("day_number"),
   ]);
 
   if (subscriptions.error) throw new Error(`Lettura dispositivi fallita: ${subscriptions.error.message}`);
@@ -150,6 +169,27 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
     })
   );
 
+  const dailyByDay = new Map<number, Record<string, unknown>>();
+  if (!dailyRows.error) {
+    for (const row of dailyRows.data ?? []) {
+      dailyByDay.set(Number(row.day_number), row as Record<string, unknown>);
+    }
+  }
+  const dailyConfigs = defaultDailyConfigs().map((config) => {
+    const row = dailyByDay.get(config.dayNumber);
+    if (!row) return config;
+    return {
+      ...config,
+      title: typeof row.title === "string" ? row.title : config.title,
+      body: typeof row.body === "string" ? row.body : config.body,
+      reminderBody:
+        typeof row.reminder_body === "string" ? row.reminder_body : config.reminderBody,
+      isActive: row.is_active !== false,
+      customized: true,
+      updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+    };
+  });
+
   const scheduledView = (scheduled.data ?? []).map((row) => ({
     id: row.id,
     title: row.title,
@@ -173,6 +213,8 @@ export async function getNotificationOps(): Promise<NotificationOpsSnapshot> {
   return {
     pushConfigured,
     migrationReady: true,
+    dailyConfigReady: !dailyRows.error,
+    dailyConfigs,
     activeSubscriptions: subscriptions.count ?? 0,
     activeUsers: users.count ?? 0,
     scheduled: scheduledView,

@@ -131,9 +131,23 @@ export interface ScheduledNotificationView {
   sentAt: string | null;
 }
 
+/** Testi personalizzati di una notifica giornaliera (default se non personalizzata). */
+export interface DailyNotificationConfigView {
+  dayNumber: number;
+  title: string;
+  body: string;
+  reminderBody: string;
+  isActive: boolean;
+  customized: boolean;
+  updatedAt: string | null;
+}
+
 export interface NotificationOpsSnapshot {
   pushConfigured: boolean;
   migrationReady: boolean;
+  /** `false` se la migrazione 014 non è applicata: si usano i testi default. */
+  dailyConfigReady: boolean;
+  dailyConfigs: DailyNotificationConfigView[];
   activeSubscriptions: number;
   activeUsers: number;
   scheduled: ScheduledNotificationView[];

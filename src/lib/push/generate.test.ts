@@ -129,6 +129,53 @@ describe("buildAutomaticJobs", () => {
     expect(jobs.map((job) => job.subscriptionId)).toEqual(["sub-1", "sub-2"]);
   });
 
+  it("usa i testi personalizzati dall'admin e rispetta is_active", () => {
+    const overrides = new Map([
+      [
+        10,
+        {
+          title: "Titolo su misura",
+          body: "Testo su misura",
+          reminderBody: "Promemoria su misura",
+          isActive: true,
+        },
+      ],
+    ]);
+    const jobs = buildAutomaticJobs({
+      now: AFTERNOON,
+      today: { dayNumber: 10, unlocked: true, dateString: "2026-12-10" },
+      subscriptions: [subscription],
+      preferencesByUser: new Map([["user-1", prefs()]]),
+      openedDaysByUser: new Map(),
+      dailyOverrides: overrides,
+    });
+    expect(jobs.map((job) => job.title)).toEqual([
+      "Titolo su misura",
+      "Titolo su misura",
+    ]);
+    expect(jobs.map((job) => job.body)).toEqual([
+      "Testo su misura",
+      "Promemoria su misura",
+    ]);
+
+    overrides.set(10, {
+      title: "Titolo su misura",
+      body: "Testo su misura",
+      reminderBody: "Promemoria su misura",
+      isActive: false,
+    });
+    expect(
+      buildAutomaticJobs({
+        now: AFTERNOON,
+        today: { dayNumber: 10, unlocked: true, dateString: "2026-12-10" },
+        subscriptions: [subscription],
+        preferencesByUser: new Map([["user-1", prefs()]]),
+        openedDaysByUser: new Map(),
+        dailyOverrides: overrides,
+      })
+    ).toEqual([]);
+  });
+
   it("ignora le subscription senza preferenze note", () => {
     const jobs = buildAutomaticJobs({
       now: MORNING,

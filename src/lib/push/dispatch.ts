@@ -4,7 +4,7 @@ import * as webpush from "web-push";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { APP_TIMEZONE } from "@/lib/utils";
 import { fallbackBody } from "./messages";
-import { buildAutomaticJobs } from "./generate";
+import { buildAutomaticJobs, type DailyOverride } from "./generate";
 import { readVapidConfig, type VapidConfig } from "./config";
 import {
   MAX_DELIVERY_ATTEMPTS,
@@ -403,6 +403,21 @@ export async function runNotificationCycle(
 
   const today = todayContext(now, common.unlockedDays);
 
+  // Testi personalizzati dall'admin. Se la migrazione 014 non è applicata si
+  // usano tranquillamente i default del codice.
+  const overrides = new Map<number, DailyOverride>();
+  const configs = await supabase.from("daily_notification_configs").select("*");
+  if (!configs.error) {
+    for (const row of configs.data ?? []) {
+      overrides.set(Number(row.day_number), {
+        title: typeof row.title === "string" ? row.title : "",
+        body: typeof row.body === "string" ? row.body : "",
+        reminderBody: typeof row.reminder_body === "string" ? row.reminder_body : "",
+        isActive: row.is_active !== false,
+      });
+    }
+  }
+
   const generated = buildAutomaticJobs({
     now,
     today,
@@ -412,6 +427,7 @@ export async function runNotificationCycle(
     })),
     preferencesByUser: common.preferencesByUser,
     openedDaysByUser: common.openedDaysByUser,
+    dailyOverrides: overrides,
   });
 
   summary.generated = generated.length;

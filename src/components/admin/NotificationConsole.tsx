@@ -3,7 +3,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import {
+  adminResetDailyNotificationConfig,
   adminRunNotificationCycle,
+  adminSaveDailyNotificationConfig,
   adminSendNotificationNow,
   adminSendTestNotification,
 } from "@/lib/push/admin-actions";
@@ -11,9 +13,11 @@ import { NOTIFICATION_STATUS_OPTIONS } from "@/lib/admin/resources";
 import { cn } from "@/lib/utils";
 import type {
   AdminSendResult,
+  DailyConfigInput,
 } from "@/lib/push/admin-actions";
 import {
   NOTIFICATION_KIND_LABELS,
+  type DailyNotificationConfigView,
   type NotificationOpsSnapshot,
   type ScheduledNotificationView,
 } from "@/types/notifications";
@@ -71,6 +75,7 @@ export function NotificationConsole({
     null
   );
   const [resendRow, setResendRow] = useState<ScheduledNotificationView | null>(null);
+  const [dailyDay, setDailyDay] = useState(1);
 
   const run = async (key: string, action: () => Promise<AdminSendResult>) => {
     setBusy(key);
@@ -205,6 +210,71 @@ export function NotificationConsole({
         </p>
       )}
 
+      <details className="rounded-xl border border-gold/25 bg-pine-950/30 px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold text-gold-light">
+          Notifiche giornaliere · modifica i testi prima dell&apos;invio
+        </summary>
+        <div className="mt-3 space-y-3">
+          {!snapshot.dailyConfigReady ? (
+            <p className="text-xs text-cream-200/70">
+              Applica la migrazione{" "}
+              <code className="rounded bg-pine-950/60 px-1">014_daily_notification_configs.sql</code>{" "}
+              per poter personalizzare i testi.
+            </p>
+          ) : (
+            <>
+              <div className="flex flex-wrap gap-1" aria-label="Giorno della notifica">
+                {snapshot.dailyConfigs.map((config) => (
+                  <button
+                    key={config.dayNumber}
+                    type="button"
+                    onClick={() => setDailyDay(config.dayNumber)}
+                    aria-pressed={dailyDay === config.dayNumber}
+                    className={cn(
+                      "h-8 w-8 rounded-md border text-xs transition-colors",
+                      dailyDay === config.dayNumber
+                        ? "border-gold bg-gold/20 text-gold-light"
+                        : config.customized
+                          ? "border-gold/40 text-cream-100"
+                          : "border-cream-300/15 text-cream-200/60 hover:border-gold/40"
+                    )}
+                    title={config.customized ? `Giorno ${config.dayNumber} · personalizzata` : `Giorno ${config.dayNumber}`}
+                  >
+                    {config.dayNumber}
+                  </button>
+                ))}
+              </div>
+              {(() => {
+                const config = snapshot.dailyConfigs.find(
+                  (item) => item.dayNumber === dailyDay
+                );
+                if (!config) return null;
+                return (
+                  <DailyConfigEditor
+                    key={`${config.dayNumber}-${config.updatedAt ?? "default"}`}
+                    config={config}
+                    disabled={disabled}
+                    onSave={(values) =>
+                      run("daily-save", () =>
+                        adminSaveDailyNotificationConfig({
+                          dayNumber: config.dayNumber,
+                          ...values,
+                        } as DailyConfigInput)
+                      )
+                    }
+                    onReset={() =>
+                      run("daily-reset", () =>
+                        adminResetDailyNotificationConfig(config.dayNumber)
+                      )
+                    }
+                  />
+                );
+              })()}
+            </>
+          )}
+        </div>
+      </details>
+
       <div>
         <h3 className="mb-2 text-sm font-semibold text-cream-100">
           Notifiche configurate
@@ -328,5 +398,107 @@ export function NotificationConsole({
         confirmLabel="Reinvia"
       />
     </section>
+  );
+}
+
+/** Editor compatto dei testi di una singola notifica giornaliera. */
+function DailyConfigEditor({
+  config,
+  disabled,
+  onSave,
+  onReset,
+}: {
+  config: DailyNotificationConfigView;
+  disabled: boolean;
+  onSave: (values: {
+    title: string;
+    body: string;
+    reminderBody: string;
+    isActive: boolean;
+  }) => void;
+  onReset: () => void;
+}) {
+  const [title, setTitle] = useState(config.title);
+  const [body, setBody] = useState(config.body);
+  const [reminderBody, setReminderBody] = useState(config.reminderBody);
+  const [isActive, setIsActive] = useState(config.isActive);
+
+  const fieldClass =
+    "mt-1 w-full rounded-md border border-cream-300/20 bg-pine-950/60 px-2 py-1.5 text-xs text-cream-100 focus:border-gold focus:outline-none";
+
+  return (
+    <form
+      className="space-y-2 rounded-lg border border-cream-300/15 bg-pine-900/50 p-3"
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSave({ title, body, reminderBody, isActive });
+      }}
+    >
+      <p className="text-[11px] text-cream-200/55">
+        Giorno {config.dayNumber} ·{" "}
+        {config.customized ? "testi personalizzati" : "testi predefiniti"} ·
+        invio ore 12:00
+      </p>
+      <label className="block text-xs text-cream-200/70">
+        Titolo
+        <input
+          className={fieldClass}
+          value={title}
+          onChange={(event) => setTitle(event.target.value)}
+          maxLength={120}
+          required
+        />
+      </label>
+      <label className="block text-xs text-cream-200/70">
+        Testo della notifica
+        <textarea
+          className={fieldClass}
+          value={body}
+          onChange={(event) => setBody(event.target.value)}
+          rows={2}
+          maxLength={500}
+          required
+        />
+      </label>
+      <label className="block text-xs text-cream-200/70">
+        Testo del promemoria (ore 16:00)
+        <textarea
+          className={fieldClass}
+          value={reminderBody}
+          onChange={(event) => setReminderBody(event.target.value)}
+          rows={2}
+          maxLength={500}
+          required
+        />
+      </label>
+      <label className="flex items-center gap-2 text-xs text-cream-200/70">
+        <input
+          type="checkbox"
+          checked={isActive}
+          onChange={(event) => setIsActive(event.target.checked)}
+          className="accent-gold"
+        />
+        Attiva le notifiche per questo giorno
+      </label>
+      <div className="flex gap-2 pt-1">
+        <button
+          type="submit"
+          disabled={disabled}
+          className="rounded-md bg-gold/20 px-3 py-1.5 text-xs font-semibold text-gold-light hover:bg-gold/30 disabled:opacity-50"
+        >
+          Salva
+        </button>
+        {config.customized && (
+          <button
+            type="button"
+            disabled={disabled}
+            onClick={onReset}
+            className="rounded-md border border-cream-300/20 px-3 py-1.5 text-xs text-cream-200/70 hover:border-gold/40 disabled:opacity-50"
+          >
+            Ripristina default
+          </button>
+        )}
+      </div>
+    </form>
   );
 }
