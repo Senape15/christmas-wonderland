@@ -40,6 +40,7 @@ import {
   type DateContext,
   type SimulationRow,
 } from "@/lib/experience/time";
+import { getStoryMission, getStoryMissionChoice } from "@/lib/story/missions";
 import type {
   ContentKind,
   DayContent,
@@ -162,12 +163,15 @@ async function loadCompletionSnapshot(
   const finalBoxIds = new Set<string>(
     (finalBox.data ?? []).map((row) => String(row.box_id))
   );
+  const missionChoices = new Map<number, string>((missions.data ?? []).map((row) => [Number(row.day_number), String(row.choice_id)]));
 
   return {
     openedDays,
     correctQuizIds,
     completedContentIds,
     finalBoxIds,
+    completedMissionDays: new Set(missionChoices.keys()),
+    missionChoices,
   };
 }
 
