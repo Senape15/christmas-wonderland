@@ -148,6 +148,18 @@ export interface FinalBoxView {
   completed: boolean;
 }
 
+export interface StoryMissionView {
+  dayNumber: number;
+  title: string;
+  citizen: string;
+  dialogue: string;
+  problem: string;
+  choices: { id: string; label: string }[];
+  completed: boolean;
+  selectedChoiceId: string | null;
+  response: string | null;
+}
+
 export interface DayExperience {
   dayNumber: number;
   title: string;
@@ -168,6 +180,7 @@ export interface DayExperience {
   hiddenContents: number;
   gifts: DayGift[];
   quizzes: DayQuiz[];
+  storyMission: StoryMissionView | null;
   hiddenQuizzes: number;
   memorySpheres: DayMemorySphere[];
   finalBox: FinalBoxView | null;
