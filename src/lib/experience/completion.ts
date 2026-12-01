@@ -35,7 +35,8 @@ export interface DayRequirements {
 
 export function buildDayRequirements(
   quizzes: readonly QuizRequirementRow[],
-  passwordContents: readonly PasswordRequirementRow[]
+  passwordContents: readonly PasswordRequirementRow[],
+  missionDays: readonly number[] = []
 ): Map<number, DayRequirements> {
   const map = new Map<number, DayRequirements>();
 
@@ -56,7 +57,7 @@ export function buildDayRequirements(
     ensure(content.day_number).contentIds.push(content.id);
   }
 
-  for (let day = 1; day <= 24; day += 1) ensure(day).missionRequired = true;
+  for (const day of missionDays) ensure(day).missionRequired = true;
 
   return map;
 }
