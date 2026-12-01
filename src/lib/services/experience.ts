@@ -29,17 +29,12 @@ import {
   gateFinalBoxMessage,
 } from "@/lib/experience/final-box";
 import {
-  findCorrectAnswerText,
-  toPublicQuiz,
-  type QuizAnswerRow,
-  type QuizRow,
-} from "@/lib/experience/quiz";
-import {
   createDateContext,
   isDayUnlocked,
   type DateContext,
   type SimulationRow,
 } from "@/lib/experience/time";
+import { getStoryMission, getStoryMissionChoice } from "@/lib/story/missions";
 import type {
   ContentKind,
   DayContent,
@@ -48,7 +43,6 @@ import type {
   DayGift,
   DayMemorySphere,
   DayMessage,
-  DayQuiz,
   DaySymbol,
   ExperienceData,
   FinalBoxView,
@@ -126,6 +120,8 @@ export async function getDateContextForUser(
 
 interface CompletionSnapshot extends CompletionFacts {
   finalBoxIds: Set<string>;
+  completedMissionDays: Set<number>;
+  missionChoices: Map<number, string>;
 }
 
 async function loadCompletionSnapshot(
@@ -133,7 +129,7 @@ async function loadCompletionSnapshot(
 ): Promise<CompletionSnapshot> {
   const supabase = await createClient();
 
-  const [openings, quizAttempts, completions, finalBox] = await Promise.all([
+  const [openings, quizAttempts, completions, finalBox, missions] = await Promise.all([
     supabase.from("user_openings").select("day_number").eq("user_id", userId),
     supabase
       .from("user_quiz_attempts")
@@ -145,6 +141,7 @@ async function loadCompletionSnapshot(
       .select("content_id")
       .eq("user_id", userId),
     supabase.from("final_box_completions").select("box_id").eq("user_id", userId),
+    supabase.from("user_story_mission_completions").select("day_number, choice_id").eq("user_id", userId),
   ]);
 
   const openedDays = new Set<number>(
@@ -159,12 +156,15 @@ async function loadCompletionSnapshot(
   const finalBoxIds = new Set<string>(
     (finalBox.data ?? []).map((row) => String(row.box_id))
   );
+  const missionChoices = new Map<number, string>((missions.data ?? []).map((row) => [Number(row.day_number), String(row.choice_id)]));
 
   return {
     openedDays,
     correctQuizIds,
     completedContentIds,
     finalBoxIds,
+    completedMissionDays: new Set(missionChoices.keys()),
+    missionChoices,
   };
 }
 
@@ -270,19 +270,15 @@ export async function getExperienceData(
   ]);
 
   const requirements = buildDayRequirements(
-    config.quizzes.map((quiz) => ({
-      id: quiz.id,
-      day_number: quiz.day_number,
-      is_active: quiz.is_active,
-      is_required: Boolean(quiz.is_required),
-    })),
+    [],
     config.contents
       .filter(
         (content) =>
           content.password_required !== false &&
           config.passwordContentIds.has(content.id)
       )
-      .map((content) => ({ id: content.id, day_number: content.day_number }))
+      .map((content) => ({ id: content.id, day_number: content.day_number })),
+    Array.from({ length: 24 }, (_, index) => index + 1)
   );
 
   const days = calendarBase.days.map((day) => {
@@ -311,7 +307,7 @@ export async function getExperienceData(
       isOpened: day.isOpened,
       isCompleted: day.isCompleted,
     })),
-    quizzes: config.quizzes,
+    quizzes: [],
     contents: config.contents,
     passwordContentIds: config.passwordContentIds,
     gifts: config.gifts,
@@ -321,6 +317,8 @@ export async function getExperienceData(
     completedContentIds: snapshot.completedContentIds,
     finalBoxCompleted: snapshot.finalBoxIds.size > 0,
     conditionState: progressConditions,
+    missionDays: Array.from({ length: 24 }, (_, index) => index + 1),
+    completedMissionDays: snapshot.completedMissionDays,
   });
 
   return {
@@ -527,7 +525,6 @@ export async function loadDayExperience(
     giftRows,
     messageRows,
     secretRows,
-    quizRows,
     sphereRows,
   ] = await Promise.all([
     contentIds.length > 0
@@ -565,11 +562,6 @@ export async function loadDayExperience(
       .select("content, is_active, scheduled_for")
       .eq("user_id", user.id)
       .eq("day_number", dayNumber),
-    client
-      .from("quizzes")
-      .select("id, day_number, question, hint, points, is_required, is_active, unlock_conditions")
-      .eq("day_number", dayNumber)
-      .eq("is_active", true),
     client
       .from("memory_spheres")
       .select("id, title, note, photo_url, day_number, is_unlocked, activation_conditions")
@@ -680,57 +672,6 @@ export async function loadDayExperience(
     symbols: symbolsByGift.get(String(row.id)) ?? [],
   }));
 
-  const quizIds = (quizRows.data ?? []).map((row) => String(row.id));
-  const [answerRows, quizAttempts] = await Promise.all([
-    quizIds.length > 0
-      ? admin
-          .from("quiz_answers")
-          .select("id, quiz_id, answer_text, is_correct, hint, sort_order, is_active")
-          .in("quiz_id", quizIds)
-      : Promise.resolve({ data: [], error: null }),
-    quizIds.length > 0
-      ? client
-          .from("user_quiz_attempts")
-          .select("quiz_id, selected_answer_id, is_correct")
-          .eq("user_id", user.id)
-          .in("quiz_id", quizIds)
-      : Promise.resolve({ data: [], error: null }),
-  ]);
-
-  const answersByQuiz = new Map<string, QuizAnswerRow[]>();
-  for (const row of (answerRows.data ?? []) as QuizAnswerRow[]) {
-    const list = answersByQuiz.get(row.quiz_id) ?? [];
-    list.push(row);
-    answersByQuiz.set(row.quiz_id, list);
-  }
-
-  const correctAnswers = new Set(
-    (quizAttempts.data ?? [])
-      .filter((row) => row.is_correct)
-      .map((row) => String(row.quiz_id))
-  );
-
-  let hiddenQuizzes = 0;
-  const quizzes: DayQuiz[] = [];
-  for (const row of quizRows.data ?? []) {
-    const quiz = row as unknown as QuizRow;
-    if (!evaluateConditions(row.unlock_conditions, conditionState).met) {
-      hiddenQuizzes += 1;
-      continue;
-    }
-
-    const answers = answersByQuiz.get(String(row.id)) ?? [];
-    const completed = correctAnswers.has(String(row.id));
-    quizzes.push(
-      toPublicQuiz(
-        quiz,
-        answers,
-        completed,
-        completed ? findCorrectAnswerText(answers) : null
-      )
-    );
-  }
-
   const spheres: DayMemorySphere[] = (sphereRows.data ?? [])
     .filter(
       (row) =>
@@ -823,8 +764,27 @@ export async function loadDayExperience(
       contents,
       hiddenContents,
       gifts,
-      quizzes,
-      hiddenQuizzes,
+      quizzes: [],
+      hiddenQuizzes: 0,
+      storyMission: (() => {
+        const mission = getStoryMission(dayNumber);
+        if (!mission) return null;
+        const selectedChoiceId = snapshot.missionChoices.get(dayNumber) ?? null;
+        const selectedChoice = selectedChoiceId
+          ? getStoryMissionChoice(dayNumber, selectedChoiceId)
+          : null;
+        return {
+          dayNumber,
+          title: mission.title,
+          citizen: mission.citizen,
+          dialogue: mission.dialogue,
+          problem: mission.problem,
+          choices: mission.choices.map(({ id, label }) => ({ id, label })),
+          completed: Boolean(selectedChoice),
+          selectedChoiceId,
+          response: selectedChoice?.response ?? null,
+        };
+      })(),
       memorySpheres: spheres,
       finalBox,
       openedAt,

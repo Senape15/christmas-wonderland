@@ -3,7 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { requireUser } from "@/lib/auth";
-import { loadDayExperience } from "@/lib/services/experience";
+import { loadDayExperience, getDateContextForUser } from "@/lib/services/experience";
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { getStoryMissionChoice } from "@/lib/story/missions";
+import { isDayUnlocked } from "@/lib/experience/time";
 import {
   verifyContentPassword,
   verifyFinalBoxPassword,
@@ -158,4 +162,53 @@ export async function submitFinalBoxPasswordAction(
   }
 
   return result;
+}
+
+export async function submitStoryMissionChoiceAction(
+  dayNumber: unknown,
+  choiceId: unknown
+): Promise<{ ok: boolean; error: string | null; response: string | null }> {
+  const parsed = z.object({
+    dayNumber: z.coerce.number().int().min(1).max(24),
+    choiceId: z.string().min(1).max(12),
+  }).safeParse({ dayNumber, choiceId });
+  if (!parsed.success) return { ok: false, error: "Scelta non valida.", response: null };
+
+  const user = await requireUser();
+  const choice = getStoryMissionChoice(parsed.data.dayNumber, parsed.data.choiceId);
+  if (!choice) return { ok: false, error: "Questa scelta non esiste.", response: null };
+
+  const context = await getDateContextForUser(user);
+  if (context.isSimulation) return { ok: false, error: "Le missioni non vengono salvate in anteprima.", response: null };
+
+  const supabase = await createClient();
+  const { data: day } = await supabase.from("advent_days")
+    .select("unlock_date").eq("day_number", parsed.data.dayNumber).maybeSingle();
+  if (!day || !isDayUnlocked(String(day.unlock_date), context)) {
+    return { ok: false, error: "Questa missione non è ancora disponibile.", response: null };
+  }
+
+  const { data: opening } = await supabase.from("user_openings")
+    .select("day_number").eq("user_id", user.id)
+    .eq("day_number", parsed.data.dayNumber).maybeSingle();
+  if (!opening) return { ok: false, error: "Apri prima la casella del giorno.", response: null };
+
+  const admin = await createAdminClient();
+  const { data: existing } = await admin.from("user_story_mission_completions")
+    .select("choice_id").eq("user_id", user.id)
+    .eq("day_number", parsed.data.dayNumber).maybeSingle();
+  if (existing) {
+    const saved = getStoryMissionChoice(parsed.data.dayNumber, String(existing.choice_id));
+    return { ok: true, error: null, response: saved?.response ?? choice.response };
+  }
+
+  const { error } = await admin.from("user_story_mission_completions").insert({
+    user_id: user.id,
+    day_number: parsed.data.dayNumber,
+    choice_id: parsed.data.choiceId,
+  });
+  if (error) return { ok: false, error: "Non è stato possibile salvare la missione. Riprova.", response: null };
+
+  revalidatePath("/dashboard");
+  return { ok: true, error: null, response: choice.response };
 }

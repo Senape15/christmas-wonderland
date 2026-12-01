@@ -87,6 +87,13 @@ describe("completamento del giorno", () => {
     expect(complete).toBe(true);
   });
 
+  it("richiede la missione narrativa quando configurata", () => {
+    const missionRequirements = buildDayRequirements([], [], [1]);
+    const opened = facts({ openedDays: new Set([1]) });
+    expect(isDayComplete(1, opened, missionRequirements)).toBe(false);
+    expect(isDayComplete(1, { ...opened, completedMissionDays: new Set([1]) }, missionRequirements)).toBe(true);
+  });
+
   it("non completa un giorno non aperto", () => {
     expect(
       isDayComplete(
@@ -140,12 +147,16 @@ describe("riepilogo progressi", () => {
       correctQuizIds: new Set(["q1"]),
       completedContentIds: new Set(["c1"]),
       finalBoxCompleted: false,
+      missionDays: [1, 2, 3, 24],
+      completedMissionDays: new Set([1]),
     });
 
     expect(progress.daysOpened).toBe(2);
     expect(progress.daysCompleted).toBe(1);
     expect(progress.quizzesCompleted).toBe(1);
     expect(progress.quizzesTotal).toBe(2); // il quiz del giorno 24 non è sbloccato
+    expect(progress.missionsCompleted).toBe(1);
+    expect(progress.missionsTotal).toBe(3); // la missione del giorno 24 è ancora bloccata
     expect(progress.pointsEarned).toBe(5);
     expect(progress.pointsAvailable).toBe(8);
     expect(progress.passwordsFound).toBe(1);
@@ -158,7 +169,7 @@ describe("riepilogo progressi", () => {
     expect(progress.symbolsTotal).toBe(2);
     expect(progress.spheresUnlocked).toBe(1);
     expect(progress.spheresTotal).toBe(2);
-    expect(progress.surprisesUnlocked).toBe(2); // password + quiz
+    expect(progress.surprisesUnlocked).toBe(2); // password + missione narrativa
   });
 
   it("non conta indizi e simboli nascosti né sfere di giorni futuri", () => {
