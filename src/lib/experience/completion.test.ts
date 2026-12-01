@@ -87,6 +87,13 @@ describe("completamento del giorno", () => {
     expect(complete).toBe(true);
   });
 
+  it("richiede la missione narrativa quando configurata", () => {
+    const missionRequirements = buildDayRequirements([], [], [1]);
+    const opened = facts({ openedDays: new Set([1]) });
+    expect(isDayComplete(1, opened, missionRequirements)).toBe(false);
+    expect(isDayComplete(1, { ...opened, completedMissionDays: new Set([1]) }, missionRequirements)).toBe(true);
+  });
+
   it("non completa un giorno non aperto", () => {
     expect(
       isDayComplete(
