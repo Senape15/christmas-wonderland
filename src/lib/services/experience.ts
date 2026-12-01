@@ -126,6 +126,8 @@ export async function getDateContextForUser(
 
 interface CompletionSnapshot extends CompletionFacts {
   finalBoxIds: Set<string>;
+  completedMissionDays: Set<number>;
+  missionChoices: Map<number, string>;
 }
 
 async function loadCompletionSnapshot(
@@ -133,7 +135,7 @@ async function loadCompletionSnapshot(
 ): Promise<CompletionSnapshot> {
   const supabase = await createClient();
 
-  const [openings, quizAttempts, completions, finalBox] = await Promise.all([
+  const [openings, quizAttempts, completions, finalBox, missions] = await Promise.all([
     supabase.from("user_openings").select("day_number").eq("user_id", userId),
     supabase
       .from("user_quiz_attempts")
@@ -145,6 +147,7 @@ async function loadCompletionSnapshot(
       .select("content_id")
       .eq("user_id", userId),
     supabase.from("final_box_completions").select("box_id").eq("user_id", userId),
+    supabase.from("user_story_mission_completions").select("day_number, choice_id").eq("user_id", userId),
   ]);
 
   const openedDays = new Set<number>(
@@ -311,7 +314,7 @@ export async function getExperienceData(
       isOpened: day.isOpened,
       isCompleted: day.isCompleted,
     })),
-    quizzes: config.quizzes,
+    quizzes: [],
     contents: config.contents,
     passwordContentIds: config.passwordContentIds,
     gifts: config.gifts,
