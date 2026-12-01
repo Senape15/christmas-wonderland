@@ -317,6 +317,8 @@ export async function getExperienceData(
     completedContentIds: snapshot.completedContentIds,
     finalBoxCompleted: snapshot.finalBoxIds.size > 0,
     conditionState: progressConditions,
+    missionDays: Array.from({ length: 24 }, (_, index) => index + 1),
+    completedMissionDays: snapshot.completedMissionDays,
   });
 
   return {
