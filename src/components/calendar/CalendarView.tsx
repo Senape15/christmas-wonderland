@@ -160,6 +160,30 @@ export function CalendarView({
           </span>
         </div>
 
+        <div className="mb-5 rounded-xl border border-gold/20 bg-pine-950/35 px-3 py-3">
+          <div className="flex items-center justify-between gap-3 text-xs">
+            <span className="font-medium text-cream-200/75">Missioni del villaggio</span>
+            <span className="font-semibold tabular-nums text-gold-light">
+              {progress.missionsCompleted}/{progress.missionsTotal} completate
+            </span>
+          </div>
+          <div
+            role="progressbar"
+            aria-valuemin={0}
+            aria-valuemax={progress.missionsTotal}
+            aria-valuenow={progress.missionsCompleted}
+            aria-label={`Missioni completate: ${progress.missionsCompleted} su ${progress.missionsTotal}`}
+            className="mt-2 h-1.5 overflow-hidden rounded-full bg-pine-950/80"
+          >
+            <div
+              className="h-full rounded-full bg-gold transition-[width]"
+              style={{
+                width: `${progress.missionsTotal > 0 ? (progress.missionsCompleted / progress.missionsTotal) * 100 : 0}%`,
+              }}
+            />
+          </div>
+        </div>
+
         <AdventCalendar
           days={calendar.days}
           pendingDay={pendingDay}
