@@ -55,6 +55,12 @@ export function DayExperience({
   const [revealed, setRevealed] = useState(
     experience.isReplay || Boolean(reducedMotion)
   );
+  // I regali restano coperti finché l'abitante non conferma la scelta:
+  // prima si legge il problema (passo 2), poi si torna dal personaggio (passo 3).
+  const mission = experience.storyMission;
+  const [giftsVisible, setGiftsVisible] = useState(
+    !mission || mission.completed
+  );
 
   useEffect(() => {
     if (revealed) return;
@@ -339,7 +345,7 @@ export function DayExperience({
                 </section>
               )}
 
-              {experience.gifts.length > 0 && (
+              {giftsVisible && experience.gifts.length > 0 && (
                 <section aria-labelledby={`${titleId}-regali`} className="space-y-3">
                   <h3
                     id={`${titleId}-regali`}
@@ -388,10 +394,11 @@ export function DayExperience({
                 </section>
               )}
 
-              {experience.storyMission && (
+              {mission && (
                 <StoryMissionCard
-                  mission={experience.storyMission}
+                  mission={mission}
                   onCompleted={onRefresh}
+                  onGiftReady={() => setGiftsVisible(true)}
                 />
               )}
 
