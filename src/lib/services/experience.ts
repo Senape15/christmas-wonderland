@@ -284,7 +284,8 @@ export async function getExperienceData(
           content.password_required !== false &&
           config.passwordContentIds.has(content.id)
       )
-      .map((content) => ({ id: content.id, day_number: content.day_number }))
+      .map((content) => ({ id: content.id, day_number: content.day_number })),
+    Array.from({ length: 24 }, (_, index) => index + 1)
   );
 
   const days = calendarBase.days.map((day) => {
