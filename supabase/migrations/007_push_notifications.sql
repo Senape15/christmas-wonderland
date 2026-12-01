@@ -55,7 +55,7 @@ create table if not exists public.notification_preferences (
   quizzes             boolean not null default true,
   special             boolean not null default true,
   finale              boolean not null default true,
-  preferred_time      time not null default '08:00',
+  preferred_time      time not null default '12:00',
   quiet_hours_start   time not null default '22:00',
   quiet_hours_end     time not null default '07:00',
   timezone            text not null default 'Europe/Rome',

@@ -38,8 +38,8 @@ alter table public.push_cron_config enable row level security;
 insert into public.push_cron_config (id, app_url, cron_secret)
 values (
   true,
-  'INSERISCI_URL_APP_SENZA_SLASH_FINALE',
-  'INSERISCI_PUSH_SCHEDULER_SECRET'
+ 'https://christmas-wonderland-2u1o.vercel.app',
+ 'b835fea4de8945d348846e6b5338279d91e49ba123fb3af5be0817a238c510e7'
 )
 on conflict (id) do update set
   app_url = excluded.app_url,

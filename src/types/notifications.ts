@@ -78,7 +78,7 @@ export const DEFAULT_NOTIFICATION_PREFERENCES: NotificationPreferences = {
   quizzes: true,
   special: true,
   finale: true,
-  preferredTime: "08:00",
+  preferredTime: "12:00",
   quietHoursStart: "22:00",
   quietHoursEnd: "07:00",
   timezone: "Europe/Rome",

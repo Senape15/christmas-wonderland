@@ -8,10 +8,11 @@ const prefs = (overrides: Partial<NotificationPreferences> = {}) => ({
   ...overrides,
 });
 
-// 10 dicembre 2026, 09:00 a Roma (CET, +1).
-const MORNING = new Date("2026-12-10T08:00:00.000Z");
-// 10 dicembre 2026, 12:30 a Roma: oltre il ritardo del promemoria.
-const AFTERNOON = new Date("2026-12-10T11:30:00.000Z");
+// 10 dicembre 2026, 12:30 a Roma (CET, +1): dopo l'orario preferito (12:00),
+// ma prima delle 16:00 in cui scatta il promemoria.
+const MORNING = new Date("2026-12-10T11:30:00.000Z");
+// 10 dicembre 2026, 16:30 a Roma: oltre il ritardo di 4 ore del promemoria.
+const AFTERNOON = new Date("2026-12-10T15:30:00.000Z");
 
 const subscription = { id: "sub-1", userId: "user-1" };
 
@@ -100,9 +101,9 @@ describe("buildAutomaticJobs", () => {
   });
 
   it("non invia il promemoria prima del ritardo previsto", () => {
-    // 10:00 a Roma: solo tre ore dopo le 08:00? No: 08:00 + 4h = 12:00.
+    // 14:00 a Roma: due ore dopo le 12:00, prima delle 16:00 del promemoria.
     const jobs = buildAutomaticJobs({
-      now: new Date("2026-12-10T09:00:00.000Z"),
+      now: new Date("2026-12-10T13:00:00.000Z"),
       today: { dayNumber: 10, unlocked: true, dateString: "2026-12-10" },
       subscriptions: [subscription],
       preferencesByUser: new Map([["user-1", prefs()]]),
