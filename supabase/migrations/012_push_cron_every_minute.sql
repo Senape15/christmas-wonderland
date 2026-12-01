@@ -9,41 +9,54 @@
 -- per giorno e dispositivo, i retry hanno un ritardo minimo di 10 minuti e
 -- le notifiche programmate non superano 3 tentativi.
 --
--- PROCEDURA (SQL Editor di Supabase):
---   1. Abilita le estensioni "pg_cron", "pg_net" e "vault" in
---      Dashboard > Database > Extensions (le create qui sotto se il ruolo
---      ha i permessi).
---   2. Crea i due segreti (sostituisci i valori):
---        select vault.create_secret('https://christmas-wonderland-2u1o.vercel.app', 'wonderland_push_url');
---        select vault.create_secret('IL_TUO_PUSH_SCHEDULER_SECRET', 'wonderland_push_cron');
---      Usa lo stesso segreto configurato su Vercel come PUSH_SCHEDULER_SECRET
---      (o CRON_SECRET).
---   3. Esegui questo file.
+-- PROCEDURA:
+--   1. Abilita le estensioni "pg_cron" e "pg_net" in
+--      Dashboard > Database > Extensions (le crea anche questo file).
+--   2. SOSTITUISCI i due placeholder qui sotto con:
+--        - l'URL pubblico dell'app (senza slash finale)
+--        - lo stesso segreto di PUSH_SCHEDULER_SECRET / CRON_SECRET su Vercel
+--   3. Esegui tutto il file.
 --
--- I segreti restano in Vault: la query schedulata li legge a ogni esecuzione,
--- quindi non finiscono mai in chiaro nel testo del job.
+-- La tabella di configurazione ha RLS attivo e nessuna policy: è leggibile
+-- solo da postgres/service_role, mai da un client autenticato.
 -- ============================================================
 
 create schema if not exists extensions;
 create extension if not exists pg_cron with schema extensions;
 create extension if not exists pg_net with schema extensions;
-create extension if not exists supabase_vault with schema vault;
+
+create table if not exists public.push_cron_config (
+  id boolean primary key default true check (id),
+  app_url text not null,
+  cron_secret text not null
+);
+
+alter table public.push_cron_config enable row level security;
+
+-- SOSTITUISCI QUI -----------------------------------------------------------
+insert into public.push_cron_config (id, app_url, cron_secret)
+values (
+  true,
+  'INSERISCI_URL_APP_SENZA_SLASH_FINALE',
+  'INSERISCI_PUSH_SCHEDULER_SECRET'
+)
+on conflict (id) do update set
+  app_url = excluded.app_url,
+  cron_secret = excluded.cron_secret;
+-- --------------------------------------------------------------------------
 
 do $$
 declare
   v_url text;
   v_secret text;
 begin
-  select decrypted_secret into v_url
-  from vault.decrypted_secrets
-  where name = 'wonderland_push_url';
+  select app_url, cron_secret into v_url, v_secret
+  from public.push_cron_config
+  where id;
 
-  select decrypted_secret into v_secret
-  from vault.decrypted_secrets
-  where name = 'wonderland_push_cron';
-
-  if v_url is null or v_secret is null then
-    raise exception 'Crea prima i segreti Vault wonderland_push_url e wonderland_push_cron (vedi intestazione del file).';
+  if v_url is null or v_secret is null
+     or v_url like 'INSERISCI%' or v_secret like 'INSERISCI%' then
+    raise exception 'Sostituisci i due placeholder in questo file con URL e segreto reali.';
   end if;
 
   begin
@@ -56,16 +69,10 @@ begin
     '* * * * *',
     $cron$
       select extensions.net.http_post(
-        url := (
-          select decrypted_secret from vault.decrypted_secrets
-          where name = 'wonderland_push_url'
-        ) || '/api/push/cron',
+        url := (select app_url from public.push_cron_config where id) || '/api/push/cron',
         headers := jsonb_build_object(
           'Content-Type', 'application/json',
-          'Authorization', 'Bearer ' || (
-            select decrypted_secret from vault.decrypted_secrets
-            where name = 'wonderland_push_cron'
-          )
+          'Authorization', 'Bearer ' || (select cron_secret from public.push_cron_config where id)
         ),
         body := '{}'::jsonb
       );
