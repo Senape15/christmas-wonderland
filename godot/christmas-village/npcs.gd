@@ -152,6 +152,26 @@ const VILLAGERS := [
 	{"skin": "ffdfc4", "hair": "2a2a2a", "hs": 1, "out": "5ab07a", "out2": "f7f2ea", "hat": 5, "hatc": "6b7480", "age": 1},
 ]
 
+## Aspetto dei cittadini delle missioni narrative. Chiave = primo nome in minuscolo,
+## come arriva dal sito (campo `speakers[kind].key`). Stesso formato dei look sopra.
+const CITIZENS := {
+	"marta": {"skin": "f6cfa8", "hair": "5a3a2a", "hs": 1, "out": "2f5f9a", "out2": "f7f2ea", "hat": 3, "hatc": "2f5f9a", "age": 1, "fem": true},
+	"bruno": {"skin": "e8b98a", "hair": "3a2a1a", "hs": 1, "out": "f7f2ea", "out2": "c9a97a", "hat": 4, "hatc": "f7f2ea", "acc": 4, "age": 1},
+	"ada": {"skin": "f6cfa8", "hair": "c9622a", "hs": 5, "out": "8a5aa8", "out2": "f7d24a", "acc": 1, "age": 1, "fem": true},
+	"elisa": {"skin": "e8b98a", "hair": "7a3a1a", "hs": 4, "out": "d1382c", "out2": "2f8f5a", "acc": 3, "age": 1, "fem": true},
+	"olmo": {"skin": "e8b98a", "hair": "6a6a72", "hs": 1, "out": "2f6b8a", "out2": "d9c7a0", "hat": 3, "hatc": "2f4a6a", "acc": 2, "beard": "8a6a4a", "age": 1},
+	"lina": {"skin": "f6cfa8", "hair": "3a2a1a", "hs": 5, "out": "f08aa6", "out2": "f7f2ea", "age": 0, "fem": true},
+	"nina": {"skin": "f6cfa8", "hair": "6b3f22", "hs": 3, "out": "f08aa6", "out2": "f7f2ea", "hat": 4, "hatc": "f7f2ea", "acc": 6, "age": 1, "fem": true},
+	"pietro": {"skin": "e8b98a", "hair": "8a8a8e", "hs": 1, "out": "4a7a3a", "out2": "6b4a2a", "hat": 5, "hatc": "6a8a4a", "acc": 4, "age": 2},
+	"tobia": {"skin": "e8b98a", "hair": "5a3a1a", "hs": 0, "out": "6b4a2a", "out2": "c9a23a", "hat": 3, "hatc": "a0673a", "acc": 2, "beard": "8a6a4a", "age": 2},
+	"arturo": {"skin": "e8b98a", "hair": "5a3a1a", "hs": 1, "out": "a0673a", "out2": "f7f2ea", "acc": 6, "age": 1},
+	"viola": {"skin": "f6cfa8", "hair": "2a1a3a", "hs": 3, "out": "8a3a6b", "out2": "e6b84a", "acc": 5, "age": 1, "fem": true},
+}
+
+## Aspetto del cittadino (chiave dal sito); vuoto se non lo conosciamo: si usa quello del luogo.
+static func get_citizen_look(key: String) -> Dictionary:
+	return CITIZENS.get(key, {})
+
 static func get_npc(kind: String, _zone: String) -> Dictionary:
 	if NPCS.has(kind):
 		return NPCS[kind]

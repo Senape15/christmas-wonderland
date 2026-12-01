@@ -1,99 +1,115 @@
 import "server-only";
 
 import { createClient } from "@/lib/supabase/server";
-import { createAdminClient } from "@/lib/supabase/admin";
 import type { CurrentUser } from "@/lib/auth";
+import {
+  getStoryMission,
+  getStoryMissionChoice,
+  getStorySpeaker,
+  type StorySpeaker,
+} from "@/lib/story/missions";
 import type {
   VillageData,
   VillageDialogueLine,
   VillageDialogues,
 } from "@/types/village";
 
-type Row = Record<string, unknown>;
-
-function text(value: unknown, fallback = ""): string {
-  return typeof value === "string" ? value : fallback;
-}
-
 /**
- * Frasi del villaggio configurate dall'admin tramite i quiz.
+ * Frasi del villaggio, costruite dalla storia (missioni narrative).
  *
- * Sicurezza: solo giorni già sbloccati (il payload del villaggio ha già
- * rimosso `dayNumber` ai luoghi futuri) e solo la risposta corretta di quiz
- * completati dall'utente. Nessun testo di giorni futuri lascia il server.
+ * Prima di aiutare il cittadino:
+ *   1. il cittadino racconta il suo problema;
+ *   2. Nico lo rassicura e indica cosa fare.
+ * Dopo aver scelto la soluzione (missione completata):
+ *   1. il cittadino ringrazia (risposta alla scelta fatta);
+ *   2. Nico dice quale pacco aprire.
+ *
+ * Sicurezza: il payload del villaggio ha già tolto `dayNumber` ai luoghi dei
+ * giorni futuri, quindi nessun testo di giorni non sbloccati lascia il server.
  */
 export async function getVillageDialogues(
   user: CurrentUser,
   village: VillageData
 ): Promise<VillageDialogues> {
-  const dayByKind = new Map<string, number>();
-  for (const hotspot of village.hotspots) {
-    if (hotspot.dayNumber !== null) dayByKind.set(hotspot.kind, hotspot.dayNumber);
-  }
-  if (dayByKind.size === 0) return {};
+  const unlocked = village.hotspots.filter((hotspot) => hotspot.dayNumber !== null);
+  if (unlocked.length === 0) return {};
 
   const client = await createClient();
-  const [quizzesResult, attemptsResult] = await Promise.all([
+  const [completionsResult, giftsResult] = await Promise.all([
     client
-      .from("quizzes")
-      .select("id, day_number, question, hint, is_active")
-      .eq("is_active", true),
+      .from("user_story_mission_completions")
+      .select("day_number, choice_id")
+      .eq("user_id", user.id),
     client
-      .from("user_quiz_attempts")
-      .select("quiz_id, is_correct")
-      .eq("user_id", user.id)
-      .eq("is_correct", true),
+      .from("physical_gifts")
+      .select("day_number, name, sort_order")
+      .eq("is_active", true)
+      .order("sort_order", { ascending: true }),
   ]);
 
-  const completedIds = new Set(
-    (attemptsResult.data ?? [])
-      .filter((row) => row.is_correct === true)
-      .map((row) => text(row.quiz_id))
-  );
+  const choiceByDay = new Map<number, string>();
+  for (const row of completionsResult.data ?? []) {
+    choiceByDay.set(Number(row.day_number), String(row.choice_id ?? ""));
+  }
 
-  let answerByQuiz = new Map<string, string>();
-  if (completedIds.size > 0) {
-    const admin = await createAdminClient();
-    const answersResult = await admin
-      .from("quiz_answers")
-      .select("quiz_id, answer_text")
-      .eq("is_correct", true)
-      .eq("is_active", true)
-      .in("quiz_id", [...completedIds]);
-    answerByQuiz = new Map(
-      (answersResult.data ?? []).map((row) => [
-        text(row.quiz_id),
-        text(row.answer_text),
-      ])
-    );
+  const giftsByDay = new Map<number, string[]>();
+  for (const row of giftsResult.data ?? []) {
+    const day = Number(row.day_number);
+    const name = typeof row.name === "string" ? row.name.trim() : "";
+    if (!name) continue;
+    giftsByDay.set(day, [...(giftsByDay.get(day) ?? []), name]);
   }
 
   const dialogues: VillageDialogues = {};
 
-  for (const raw of quizzesResult.data ?? []) {
-    const row = raw as Row;
-    const day = Number(row.day_number);
-    if (!Number.isInteger(day)) continue;
+  for (const hotspot of unlocked) {
+    const day = hotspot.dayNumber as number;
+    const mission = getStoryMission(day);
+    if (!mission) continue;
 
-    // Un quiz vale per tutti i luoghi dello stesso giorno; se ha una
-    // posizione nota la usiamo, altrimenti la frase comparirà nel luogo del
-    // giorno con lo stesso kind.
-    const quizId = text(row.id);
-    const matches = village.hotspots.filter(
-      (hotspot) => hotspot.dayNumber === day
-    );
-    if (matches.length === 0) continue;
+    const speaker: VillageDialogueLine[0] = mission.citizen.startsWith("Nico")
+      ? "nico"
+      : "npc";
+    const choiceId = choiceByDay.get(day);
+    const choice = choiceId ? getStoryMissionChoice(day, choiceId) : null;
 
-    const answer = answerByQuiz.get(quizId);
-    for (const hotspot of matches) {
-      const lines: VillageDialogueLine[] = [];
-      const question = text(row.question);
-      if (question) lines.push(["npc", question]);
-      if (hotspot.nicoMessage) lines.push(["nico", hotspot.nicoMessage]);
-      if (answer) lines.push(["npc", answer]);
-      if (lines.length > 0) dialogues[hotspot.kind] = lines;
-    }
+    const lines: VillageDialogueLine[] = choice
+      ? [
+          ["npc", choice.response],
+          ["nico", openGiftLine(giftsByDay.get(day) ?? [])],
+        ]
+      : [
+          [speaker, mission.dialogue],
+          ["nico", `Calma, ci penso io! ${mission.problem}`],
+        ];
+
+    dialogues[hotspot.kind] = lines;
   }
 
   return dialogues;
+}
+
+/** «Ora apri il Pacco 17.» — il nome arriva dal database (admin › Regali fisici). */
+export function openGiftLine(names: readonly string[]): string {
+  if (names.length === 0) return "Ottimo lavoro! Ora puoi aprire la sorpresa di oggi.";
+  const list =
+    names.length === 1
+      ? names[0]
+      : `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}`;
+  return `Ottimo lavoro! Ora apri: ${list}.`;
+}
+
+/**
+ * Chi parla in ogni luogo sbloccato (nome, ruolo, aspetto): il cittadino della
+ * missione del giorno, così il nome sopra il fumetto coincide con il dialogo.
+ * Solo giorni già sbloccati: gli altri luoghi non compaiono.
+ */
+export function getVillageSpeakers(village: VillageData): Record<string, StorySpeaker> {
+  const speakers: Record<string, StorySpeaker> = {};
+  for (const hotspot of village.hotspots) {
+    if (hotspot.dayNumber === null) continue;
+    const speaker = getStorySpeaker(hotspot.dayNumber);
+    if (speaker) speakers[hotspot.kind] = speaker;
+  }
+  return speakers;
 }

@@ -122,7 +122,7 @@ export interface VillageHotspot {
 export type VillageDialogueLine = ["npc" | "nico", string];
 
 /**
- * Frasi configurate dall'admin tramite i quiz, già filtrate per giorno
+ * Frasi della storia (missioni narrative), già filtrate per giorno
  * sbloccato e per risposte completate dall'utente.
  */
 export type VillageDialogues = Record<string, VillageDialogueLine[]>;

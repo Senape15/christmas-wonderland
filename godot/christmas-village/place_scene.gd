@@ -168,7 +168,7 @@ func _layout() -> void:
 	nico.position = Vector2(s.x * 0.07, by - (361.0 - 70.0) * ui_k)
 	npc.position = Vector2(s.x * 0.93 - 280.0 * ui_k, by - (380.0 - 70.0) * ui_k)
 
-func open(d: Dictionary, zone: String, db_dialogues: Dictionary = {}) -> void:
+func open(d: Dictionary, zone: String, db_dialogues: Dictionary = {}, speakers: Dictionary = {}) -> void:
 	var kind := str(d.get("kind", ""))
 	var info: Dictionary = NpcData.get_npc(kind, zone)
 	var dn = d.get("dayNumber")
@@ -177,6 +177,14 @@ func open(d: Dictionary, zone: String, db_dialogues: Dictionary = {}) -> void:
 	npc_name = str(info["name"])
 	npc_role = str(info["role"])
 	npc.look = info["look"]
+	# Il nome sopra il fumetto è quello del cittadino che parla nel dialogo (missione del giorno).
+	var sp = speakers.get(kind)
+	if sp is Dictionary and str(sp.get("name", "")) != "":
+		npc_name = str(sp["name"])
+		npc_role = str(sp.get("role", ""))
+		var citizen_look: Dictionary = NpcData.get_citizen_look(str(sp.get("key", "")))
+		if not citizen_look.is_empty():
+			npc.look = citizen_look
 	lines = []
 	# Le frasi configurate nell'admin tramite quiz hanno la precedenza:
 	# chiavi = kind del luogo, valore = array [[npc|nico, testo], ...].

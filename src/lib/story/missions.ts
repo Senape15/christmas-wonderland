@@ -47,3 +47,34 @@ export function getStoryMission(dayNumber: number): StoryMission | null {
 export function getStoryMissionChoice(dayNumber: number, choiceId: string): StoryMissionChoice | null {
   return getStoryMission(dayNumber)?.choices.find((choice) => choice.id === choiceId) ?? null;
 }
+
+export interface StorySpeaker {
+  /** Nome mostrato sopra il fumetto, es. «Marta». */
+  name: string;
+  /** Ruolo mostrato accanto al nome, es. «La postina». */
+  role: string;
+  /** Chiave dell'aspetto nel villaggio (primo nome in minuscolo), es. «marta». */
+  key: string;
+}
+
+/**
+ * Chi parla nel villaggio il giorno indicato: il cittadino della missione
+ * («Marta, la postina»). Per Nico non serve un oratore a parte: ritorna null.
+ */
+export function getStorySpeaker(dayNumber: number): StorySpeaker | null {
+  const mission = getStoryMission(dayNumber);
+  if (!mission || mission.citizen.startsWith("Nico")) return null;
+
+  const [rawName, ...rest] = mission.citizen.split(",");
+  const roleText = rest.join(",").trim();
+  if (!roleText) {
+    // «Tutti gli abitanti»: non è una persona sola.
+    return { name: "Gli abitanti", role: "Il villaggio", key: "abitanti" };
+  }
+  const name = rawName.trim();
+  return {
+    name,
+    role: roleText.charAt(0).toUpperCase() + roleText.slice(1),
+    key: name.toLowerCase(),
+  };
+}

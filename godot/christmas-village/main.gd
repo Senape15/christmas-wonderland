@@ -78,6 +78,7 @@ var nico_tw: Tween
 var bubble_gen := 0
 ## Frasi configurate lato server (quiz e contenuti sbloccati), chiave = kind del luogo.
 var dialogues := {}
+var speakers := {}   # chi parla in ogni luogo (nome, ruolo, aspetto): arriva dal sito
 ## Fattore di ingrandimento dell'interfaccia su schermi stretti (telefono).
 var ui_k := 1.0
 var loader: CanvasLayer
@@ -843,6 +844,7 @@ func _on_village_loaded(data: Dictionary) -> void:
 	# Il server manda le frasi dei quiz già filtrate per i giorni sbloccati.
 	if data.has("dialogues") and data["dialogues"] is Dictionary:
 		dialogues = data["dialogues"]
+	speakers = data["speakers"] if data.get("speakers") is Dictionary else {}
 	_hide_loader()
 	for n in houses + props + labels.values() + villagers:
 		n.queue_free()
@@ -1152,7 +1154,7 @@ func _enter_place(d: Dictionary) -> void:
 	var zs := str(d.get("zoneSlug", ""))
 	if zs == "":
 		zs = focus_zone
-	place.open(d, zs, dialogues)
+	place.open(d, zs, dialogues, speakers)
 
 func _on_place_finished(day: int) -> void:
 	open_day = day

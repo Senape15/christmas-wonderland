@@ -3,7 +3,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUser } from "@/lib/auth";
 import { getExperienceData } from "@/lib/services/experience";
 import { getVillageData } from "@/lib/services/village";
-import { getVillageDialogues } from "@/lib/services/village-dialogues";
+import { getVillageDialogues, getVillageSpeakers } from "@/lib/services/village-dialogues";
 
 /**
  * Dati del villaggio per il client Godot (/village/index.html).
@@ -19,7 +19,8 @@ export async function GET() {
   const experience = await getExperienceData(user);
   const village = await getVillageData(experience.calendar);
   const dialogues = await getVillageDialogues(user, village);
-  return NextResponse.json({ ...village, dialogues }, {
+  const speakers = getVillageSpeakers(village);
+  return NextResponse.json({ ...village, dialogues, speakers }, {
     headers: { "Cache-Control": "no-store" },
   });
 }
