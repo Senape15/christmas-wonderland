@@ -16,10 +16,16 @@ import { runNotificationCycle } from "@/lib/push/dispatch";
  */
 
 export async function POST(request: Request) {
-  const auth = authorizeCronRequest(
+  let auth = authorizeCronRequest(
     request.headers,
     process.env.PUSH_SCHEDULER_SECRET
   );
+  // Vercel Cron invia sempre `Bearer $CRON_SECRET`: accettiamo anche quel
+  // segreto, così il ciclo funziona senza dover allineare due variabili.
+  if (!auth.ok && process.env.CRON_SECRET) {
+    const vercelAuth = authorizeCronRequest(request.headers, process.env.CRON_SECRET);
+    if (vercelAuth.ok || auth.status === 503) auth = vercelAuth;
+  }
 
   if (!auth.ok) {
     return NextResponse.json({ ok: false, error: auth.error }, { status: auth.status });
