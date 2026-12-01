@@ -7,8 +7,10 @@ name: Ciclo notifiche push
 #   PUSH_SCHEDULER_SECRET   uguale a PUSH_SCHEDULER_SECRET del server (>=16 caratteri)
 
 on:
+  # GitHub throttla pesantemente i workflow ogni 15 minuti: la cadenza oraria
+  # è quella consigliata e viene eseguita con regolarità.
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "0 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -36,6 +38,15 @@ jobs:
           APP_URL: ${{ secrets.APP_URL }}
           CRON_SECRET: ${{ secrets.PUSH_SCHEDULER_SECRET }}
         run: |
-          curl -fsS --retry 2 --max-time 60 \
+          # Nessun -L: se APP_URL punta a un URL protetto da SSO il 302
+          # deve essere un errore, non un falso successo.
+          code=$(curl -sS --retry 2 --max-time 60 \
+            -o /tmp/wonderland-cron.json -w '%{http_code}' \
             -X POST "${APP_URL%/}/api/push/cron" \
-            -H "Authorization: Bearer $CRON_SECRET"
+            -H "Authorization: Bearer $CRON_SECRET")
+          cat /tmp/wonderland-cron.json
+          echo
+          if [ "$code" != "200" ]; then
+            echo "Ciclo fallito: HTTP $code"
+            exit 1
+          fi
