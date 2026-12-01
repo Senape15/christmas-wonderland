@@ -55,6 +55,11 @@ describe("Service Worker", () => {
     );
   });
 
+  it("risponde al client con la propria versione", () => {
+    expect(sw).toContain('event.data.type === "GET_VERSION"');
+    expect(sw).toContain('type: "SW_VERSION", version: CACHE_VERSION');
+  });
+
   it("riceve le push e apre l'app dalla notifica", () => {
     expect(sw).toContain('addEventListener("push"');
     expect(sw).toContain("showNotification");

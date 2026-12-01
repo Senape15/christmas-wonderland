@@ -86,6 +86,11 @@ self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
   }
+  // Il client chiede la versione del worker che lo sta controllando: se è
+  // vecchia rispetto a quella attesa, mostra «Aggiorna app».
+  if (event.data && event.data.type === "GET_VERSION" && event.source) {
+    event.source.postMessage({ type: "SW_VERSION", version: CACHE_VERSION });
+  }
 });
 
 self.addEventListener("fetch", (event) => {

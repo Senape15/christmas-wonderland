@@ -3,6 +3,7 @@ import { requireUser } from "@/lib/auth";
 import { InstallPrompt } from "@/components/pwa/InstallPrompt";
 import { OfflineBanner } from "@/components/pwa/OfflineBanner";
 import { ServiceWorkerRegistrar } from "@/components/pwa/ServiceWorkerRegistrar";
+import { PushCycleTrigger } from "@/components/pwa/PushCycleTrigger";
 import { AppDock } from "@/components/layout/app-navigation";
 
 /**
@@ -15,6 +16,7 @@ async function AuthGate({ children }: { children: React.ReactNode }) {
   return (
     <>
       <ServiceWorkerRegistrar />
+      <PushCycleTrigger />
       <OfflineBanner />
       {children}
       <AppDock />
