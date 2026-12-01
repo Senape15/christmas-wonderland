@@ -107,6 +107,8 @@ function setup() {
       totalDays: 24,
       quizzesCompleted: 0,
       quizzesTotal: 0,
+      missionsCompleted: 0,
+      missionsTotal: 0,
       pointsEarned: 0,
       pointsAvailable: 0,
       passwordsFound: 0,
