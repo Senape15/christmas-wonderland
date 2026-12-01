@@ -32,6 +32,8 @@ export interface UserProgress {
   totalDays: number;
   quizzesCompleted: number;
   quizzesTotal: number;
+  missionsCompleted: number;
+  missionsTotal: number;
   pointsEarned: number;
   pointsAvailable: number;
   passwordsFound: number;
