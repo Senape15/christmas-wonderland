@@ -30,6 +30,7 @@ export interface PasswordRequirementRow {
 export interface DayRequirements {
   quizIds: string[];
   contentIds: string[];
+  missionRequired: boolean;
 }
 
 export function buildDayRequirements(
@@ -41,7 +42,7 @@ export function buildDayRequirements(
   const ensure = (dayNumber: number): DayRequirements => {
     const current = map.get(dayNumber);
     if (current) return current;
-    const created: DayRequirements = { quizIds: [], contentIds: [] };
+    const created: DayRequirements = { quizIds: [], contentIds: [], missionRequired: false };
     map.set(dayNumber, created);
     return created;
   };
@@ -55,6 +56,8 @@ export function buildDayRequirements(
     ensure(content.day_number).contentIds.push(content.id);
   }
 
+  for (let day = 1; day <= 24; day += 1) ensure(day).missionRequired = true;
+
   return map;
 }
 
@@ -62,6 +65,7 @@ export interface CompletionFacts {
   openedDays: ReadonlySet<number>;
   correctQuizIds: ReadonlySet<string>;
   completedContentIds: ReadonlySet<string>;
+  completedMissionDays?: ReadonlySet<number>;
 }
 
 export function isDayComplete(
@@ -76,7 +80,8 @@ export function isDayComplete(
 
   return (
     required.quizIds.every((id) => facts.correctQuizIds.has(id)) &&
-    required.contentIds.every((id) => facts.completedContentIds.has(id))
+    required.contentIds.every((id) => facts.completedContentIds.has(id)) &&
+    (!required.missionRequired || facts.completedMissionDays?.has(dayNumber) === true)
   );
 }
 
