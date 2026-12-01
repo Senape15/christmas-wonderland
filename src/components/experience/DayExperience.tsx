@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { Nico } from "@/components/nico/Nico";
 import { ContentPasswordForm } from "./ContentPasswordForm";
-import { QuizCard } from "./QuizCard";
+import { StoryMissionCard } from "./StoryMissionCard";
 import { FinalBox } from "./FinalBox";
 import { isNicoExpression, type NicoExpression } from "@/types/nico";
 import type { ContentKind, DayExperience } from "@/types/experience";
@@ -388,18 +388,11 @@ export function DayExperience({
                 </section>
               )}
 
-              {experience.quizzes.length > 0 && (
-                <section aria-labelledby={`${titleId}-quiz`} className="space-y-3">
-                  <h3
-                    id={`${titleId}-quiz`}
-                    className="text-sm font-semibold uppercase tracking-wider text-gold-light"
-                  >
-                    Quiz e indovinelli
-                  </h3>
-                  {experience.quizzes.map((quiz) => (
-                    <QuizCard key={quiz.id} quiz={quiz} onCompleted={onRefresh} />
-                  ))}
-                </section>
+              {experience.storyMission && (
+                <StoryMissionCard
+                  mission={experience.storyMission}
+                  onCompleted={onRefresh}
+                />
               )}
 
               {experience.memorySpheres.length > 0 && (
@@ -449,7 +442,7 @@ export function DayExperience({
               )}
 
               {experience.contents.length === 0 &&
-                experience.quizzes.length === 0 &&
+                !experience.storyMission &&
                 experience.gifts.length === 0 &&
                 experience.memorySpheres.length === 0 &&
                 experience.hiddenContents === 0 &&
