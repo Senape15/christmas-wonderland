@@ -926,10 +926,11 @@ async function buildUserPhotosData(
     .eq("user_id", snapshot.user.id)
     .order("created_at", { ascending: false })
     .limit(60);
-  if (error || !data) return { photos: [], unlockedDays };
+  if (error || !data) return { photos: [], unlockedDays, unavailableCount: 0 };
 
   const admin = await createAdminClient();
   const photos: UserPhotoView[] = [];
+  let unavailableCount = 0;
   for (const row of data) {
     const dayNumber = n(row.day_number);
     const path = s(row.storage_path);
@@ -939,7 +940,11 @@ async function buildUserPhotosData(
     const { data: signed, error: signError } = await admin.storage
       .from("user-photos")
       .createSignedUrl(path, 24 * 60 * 60);
-    if (signError || !signed?.signedUrl) continue;
+    if (signError || !signed?.signedUrl) {
+      // Il file può essere stato rimosso: non mostrare un'immagine rotta.
+      unavailableCount += 1;
+      continue;
+    }
 
     const createdAt = s(row.created_at);
     photos.push({
@@ -950,7 +955,7 @@ async function buildUserPhotosData(
       createdAtLabel: formatRomeDateTime(createdAt),
     });
   }
-  return { photos, unlockedDays };
+  return { photos, unlockedDays, unavailableCount };
 }
 
 export interface MemoriesHubData {

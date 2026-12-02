@@ -7,11 +7,18 @@
 **001–007 risultano strutturalmente applicate** sul progetto remoto (verifica
 in sola lettura di tabelle e colonne chiave). La migrazione **008 è scritta ma
 NON applicata**. Nessuna migrazione, deploy o notifica reale è stata eseguita
-in questa sessione. La migrazione **009 è scritta ma NON applicata**: finché non viene eseguita nel SQL Editor l'upload foto lato utente non può funzionare.
+in questa sessione. La migrazione **009 è stata applicata** (bucket privato `user-photos` presente); upload, URL firmati e galleria sono stati verificati end-to-end con una sessione reale.
 
 > Il precedente stato che indicava 006 e 007 come «non applicate» era obsoleto:
 > entrambe risultano presenti nella verifica in sola lettura del 2026-11-19.
 > La verifica non copre indici/policy SQL: confermarle nello SQL Editor.
+
+**Verifica 2026-12-02 (ricordi/foto):** il database remoto conteneva ancora
+righe di collaudo (`probe title`, `probe message`, `probe storage_path`, quiz
+«Prova») che rendevano vuota o incomprensibile la sezione Ricordi e facevano
+sparire le foto. Le righe sono state rimosse con backup in
+`%TEMP%/christmas-wonderland-probe-backup-*.json`; la logica e i permessi di
+upload erano già corretti e sono stati verificati con una sessione reale.
 
 ---
 
@@ -410,9 +417,9 @@ Nessun `DROP` di tabelle o colonne, nessun dato demo, nessuna disattivazione di 
   sezione admin dei ricordi speciali è disabilitata con spiegazione.
 - I test dei servizi usano client mockati: verificano la logica e i filtri,
   non la RLS reale del progetto remoto.
-- I permessi Storage delle foto personali non sono stati creati: la galleria
-  usa URL firmate service-role; se il bucket non contiene l'oggetto, l'immagine
-  viene saltata silenziosamente.
+- I permessi Storage delle foto personali sono presenti (migrazione 009): la
+  galleria usa URL firmate service-role; se il bucket non contiene l'oggetto,
+  l'immagine viene saltata e la pagina mostra un avviso esplicito.
 - Le statistiche sulle immagini e sui momenti speciali dipendono dalla
   configurazione admin: senza dati configurati le sezioni risultano vuote.
 

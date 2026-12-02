@@ -250,6 +250,8 @@ export interface UserPhotosData {
   photos: UserPhotoView[];
   /** Giorni già sbloccati, unici giorni in cui è consentito caricare. */
   unlockedDays: number[];
+  /** Foto salvate il cui file non è più disponibile nello Storage privato. */
+  unavailableCount: number;
 }
 
 export interface SphereOpenResult {

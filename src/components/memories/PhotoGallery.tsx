@@ -111,6 +111,17 @@ export function PhotoGallery({ data }: { data: UserPhotosData }) {
         </p>
       )}
 
+      {data.unavailableCount > 0 && (
+        <p
+          role="status"
+          className="rounded-xl border border-gold/25 bg-gold/[0.07] px-4 py-3 text-sm text-cream-200/75"
+        >
+          {data.unavailableCount === 1
+            ? "Una foto salvata non è più disponibile e non viene mostrata. Puoi ricaricarla dal modulo sopra."
+            : `${data.unavailableCount} foto salvate non sono più disponibili e non vengono mostrate. Puoi ricaricarle dal modulo sopra.`}
+        </p>
+      )}
+
       {data.photos.length === 0 ? (
         <p className="rounded-xl border border-cream-300/10 bg-pine-950/30 px-4 py-3 text-sm text-cream-200/60">
           Nessuna foto caricata.
