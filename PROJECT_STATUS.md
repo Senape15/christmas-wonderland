@@ -19,6 +19,11 @@ righe di collaudo (`probe title`, `probe message`, `probe storage_path`, quiz
 sparire le foto. Le righe sono state rimosse con backup in
 `%TEMP%/christmas-wonderland-probe-backup-*.json`; la logica e i permessi di
 upload erano già corretti e sono stati verificati con una sessione reale.
+Lo script idempotente `scripts/seed-memories.mjs` ha poi popolato 24 contenuti
+giornalieri, 24 messaggi degli elfi, 8 ricordi speciali, 6 simboli, 9 sfere
+(3 per account) e la scatola finale, collegando i contenuti agli hotspot reali
+del villaggio. Backup degli hotspot di prova rimossi:
+`%TEMP%/christmas-wonderland-seed-backup-*.json`.
 
 ---
 
